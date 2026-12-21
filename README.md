@@ -34,6 +34,7 @@ regulacao-transmissao-aneel-ons/
 │   ├── rste-parcela-variavel.md     # Mód. 4, Seção 4.3 (PV) resumida item a item
 │   ├── parametros_pv_rste.json      # Ko/Kp do Anexo I, tipos de evento, limites e isenções (usado pela calculadora)
 │   ├── indicadores_sm92.json        # fórmulas do SM 9.2-IN (rev. 2020.12) com item e equação
+│   ├── indicadores_modulo9.json     # fórmulas dos SM 9.1, 9.3 a 9.7 (IN), GIE e VTCD
 │   ├── ons-procedimentos-de-rede.md # lista de submódulos e tipos (gerada a partir do TSV)
 │   ├── pr_vigentes.tsv              # fonte única: submódulo, tipo, revisão, vigência e link
 │   ├── ons-mpo.md                   # como navegar o MPO e as MOPs
@@ -43,7 +44,7 @@ regulacao-transmissao-aneel-ons/
 ├── scripts/
 │   ├── resolver_vigente.py          # revisão vigente, busca por tema/título, idade dos índices
 │   ├── calcular_pv.py               # Parcela Variável (PVI, PVRO, PVC, PVA) com memória de cálculo
-│   ├── calcular_indicador.py        # padrão de frequência, conversora, indicadores do SM 9.2, fórmula
+│   ├── calcular_indicador.py        # frequência, conversora, Módulo 9 do ONS, GIE, VTCD, fórmula
 │   ├── calcular_prazo.py            # vencimento em dias corridos e úteis
 │   └── gerar_indice_md.py           # regera a lista do .md a partir do TSV
 └── evals/                           # casos de teste da skill (não precisam ir no .zip)
@@ -113,6 +114,9 @@ Na conversa, basta perguntar: a skill escolhe e roda os scripts sozinha. Os coma
 | Padrão de frequência de outros desligamentos | `python3 scripts/calcular_indicador.py frequencia --rste LT-500kV --mes 2027-01 --evento 2026-03-10,outros` | "A LT já estourou o padrão de frequência?" |
 | Disponibilidade da FT – Conversora | `python3 scripts/calcular_indicador.py conversora --ano 2026 --pnom 3150 --indisponibilidade "600@787.5"` | "Qual a disponibilidade anual da conversora?" |
 | Indicadores do SM 9.2 | `python3 scripts/calcular_indicador.py sm92 TDFFLT --ano 2026 --elemento "C1:NDF=2,HD=8700,ext=180"` | "Calcule o TDFFLT da nossa LT" |
+| Indicadores dos SM 9.1, 9.3 a 9.7 | `python3 scripts/calcular_indicador.py modulo9 RMAL --var NsccMAL=46 --var NtMAL=50` | "Qual a robustez da malha com estes números?" |
+| GIE de uma interrupção | `python3 scripts/calcular_indicador.py gie --visao SIN --carga 25 --tempo 75 --data "2026-03-10 19:30" --abrangencia 30 --populacao 22` | "Como essa perturbação se classifica?" |
+| Classificação de VTCD | `python3 scripts/calcular_indicador.py vtcd --evento B1:0.62@150ms` | "Esse afundamento entra em qual célula?" |
 | Indicador por fórmula | `python3 scripts/calcular_indicador.py formula --expr "…" --var … --fonte "…"` | "Calcule a TEIP com esta fórmula…" |
 | Vencimento de prazo | `python3 scripts/calcular_prazo.py 2027-01-05 90` | "Até quando vai o prazo de 90 dias?" |
 | Lista de feriados | `python3 scripts/calcular_prazo.py --feriados 2027` | "Quais feriados entram na contagem?" |
@@ -250,6 +254,33 @@ python3 scripts/calcular_indicador.py sm92 DISPLT --ano 2026 --elemento "C1:HD=8
 python3 scripts/calcular_indicador.py sm92 TMRTR --elemento "T1:HIR=30,NDF=2" --elemento "T2:HIR=10,NDF=2"
 ```
 
+**Indicadores dos Submódulos 9.1, 9.3 a 9.7 do ONS** (IN, com as revisões vigentes do índice): confiabilidade da Rede Básica (CCAT, CCAL, DTRP, RMAL, RMCS, RRB, RRBCS, ATLS, CIPER, SM, FREQ, DREQ, ENS, COSEP), proteção (SPAC…SPAA, RPAC…RPAA, SEPAC…SEPAA, SEPERACD, SEPERACM, ERAAC…ERAFR), programações (DesvioD, DesvioM, Iapm, Icanc, Imurg, Imemr, Idtp, Isna, Ica, Ico, Iiurg, Iiemr, Ina), providências (ECPA, PCPA), supervisão e telecom (DRSCi, QRSCi, DRST, ASST, TELEASST, FPTELEASST) e qualidade de energia (DFP, Pst, Plt, K, KS95%, DTHI, DTHT, DTHTS95%). Variáveis com `--var`; nas que têm um valor por evento, hora, mês ou recurso, separe com `;`.
+
+```bash
+python3 scripts/calcular_indicador.py modulo9 --lista     # por submódulo, com equações, itens e variáveis
+python3 scripts/calcular_indicador.py modulo9 RMAL --var NsccMAL=46 --var NtMAL=50
+python3 scripts/calcular_indicador.py modulo9 DTRP --mes 2026-02 --var Nm=95
+python3 scripts/calcular_indicador.py modulo9 CIPER --var "MWCI=150;900;40" --var "PS=1000;1500;200"
+python3 scripts/calcular_indicador.py modulo9 Iapm --var "MEM=8;9;10" --var "MAM=10;10;12" --var "MCM=0;1;2"
+python3 scripts/calcular_indicador.py modulo9 DRSC --mes 2026-04 --var NPRS=200 --var "TI=600;1200"
+python3 scripts/calcular_indicador.py modulo9 Pst --var P0_1=2 --var P1=1.5 --var P3=1.2 --var P10=0.9 --var P50=0.5
+```
+
+**GIE** (SM 9.1, item 2.14): pontua os 5 fatores pelas Tabelas 3 ou 5 e classifica pelas Tabelas 4 ou 6.
+
+```bash
+python3 scripts/calcular_indicador.py gie --visao SIN --carga 25 --tempo 75 \
+  --data "2026-03-10 19:30" --abrangencia 30 --populacao 22
+python3 scripts/calcular_indicador.py gie --visao estado --carga 85 --tempo 300 \
+  --data "2026-03-14 23:10" --abrangencia 20 --capital 60 --populacao 90
+```
+
+**VTCD** (SM 9.7, item 4): classifica cada evento pelo Quadro 1 e monta as Tabelas 1 e 2.
+
+```bash
+python3 scripts/calcular_indicador.py vtcd --evento B1:0.62@150ms --evento B2:1.2@2s --evento B3:0.05@40s
+```
+
 **Qualquer outro indicador** (ex.: TEIFa e TEIP, de geração): a fórmula vem do documento vigente, transcrita com o item; sem `--fonte`, o script não calcula. A fórmula abaixo é **fictícia**, só para mostrar a sintaxe:
 
 ```bash
@@ -309,12 +340,12 @@ python3 scripts/gerar_indice_md.py --check   # só confere se o .md está em dia
 python3 -m unittest discover -s tests -v
 ```
 
-São 73 testes. Conferem:
+São 89 testes. Conferem:
 - o `resolver_vigente.py`: revisão vigente, programada e superada; busca; `--tema`, `--status` e `--vigentes`; datas inválidas; aviso de índice velho;
-- as calculadoras, com resultados conferidos à mão: fatores do Anexo I da RSTE, tipos especiais (urgência, atraso, devolução antecipada), PVC com adicional, PVA, limites do item 4.5 com saldo deslocado, fatores próprios com fonte, faixas por evento e acumuladas no mês, evento na virada do mês, eventos excluídos, recusa sem fonte, padrão de frequência (janela, tipos que contam e não contam), DEI e disponibilidade da conversora, indicadores do SM 9.2 (ponderações por potência e extensão, ano bissexto), avaliação segura de fórmulas, dias úteis com feriados e Páscoa;
+- as calculadoras, com resultados conferidos à mão: fatores do Anexo I da RSTE, tipos especiais (urgência, atraso, devolução antecipada), PVC com adicional, PVA, limites do item 4.5 com saldo deslocado, fatores próprios com fonte, faixas por evento e acumuladas no mês, evento na virada do mês, eventos excluídos, recusa sem fonte, padrão de frequência (janela, tipos que contam e não contam), DEI e disponibilidade da conversora, indicadores do SM 9.2 (ponderações por potência e extensão, ano bissexto), indicadores dos SM 9.1 e 9.3 a 9.7 (um ou mais por submódulo, faixas do CIPER e do SM, patamar do SEPERACM, minutos e dias do mês, dados incoerentes recusados), GIE (visões SIN e Estado, limites das faixas, feriado, capital), classificação de VTCD, avaliação segura de fórmulas, dias úteis com feriados e Páscoa;
 - a consistência dos índices: campos do TSV, lista do `.md` em dia com o TSV, submódulos citados no mapa de temas, exemplo do `SKILL.md`.
 
-**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 17 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos, PVA, padrão de frequência, TDFFLT e vencimento de prazo. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação) e, nos casos de PV, os itens e valores conferidos na Seção 4.3 do Módulo 4 (rev02).
+**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 19 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos, PVA, padrão de frequência, TDFFLT, GIE, SEPERACM do ERAC e vencimento de prazo. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação) e, nos casos de PV, os itens e valores conferidos na Seção 4.3 do Módulo 4 (rev02).
 
 Com o Claude Code, rode a partir da pasta da skill:
 

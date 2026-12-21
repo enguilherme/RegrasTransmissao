@@ -7,13 +7,17 @@
   - `frequencia`: padrão de frequência de outros desligamentos (RSTE Mód. 4, Seção 4.3, item 2.1.3 e Anexo I), com os tipos que não entram na contagem (4.2.1, 4.2.3, 4.2.4 e 4.2.5), janela de 12 meses e padrão próprio da concessão com fonte;
   - `conversora`: DEI (Eq. 1, item 3.4.1) e disponibilidade anual (Eq. 2, item 3.5) da FT – Conversora;
   - `sm92`: os 49 indicadores do Submódulo 9.2 do ONS (IN, rev. 2020.12), com fórmulas conferidas no PDF em `references/indicadores_sm92.json`, item e número da equação, agregação por função, equipamento ou circuito e fator de anualização do ano;
+  - `modulo9`: os 63 indicadores com fórmula dos Submódulos 9.1 (rev. 2026.04), 9.3 (2020.12), 9.4 (2020.12), 9.5 (2021.06), 9.6 (2026.04) e 9.7 (2026.04) do ONS (IN), conferidos nos PDFs em `references/indicadores_modulo9.json`, com item e equação, listas por evento, hora, mês ou recurso, faixas das Tabelas 1 e 2 do 9.1, patamar do SEPERACM, minutos e dias do mês por `--mes`, verificação de coerência dos dados e encaminhamento dos códigos do 9.2 ao `sm92`;
+  - `gie`: Grau de Impacto de Interrupção de Energia (SM 9.1, item 2.14), com as Tabelas 3 a 6 e o critério de capital e polo industrial;
+  - `vtcd`: classificação de VTCD pelo Quadro 1 e contagem nas Tabelas 1 e 2 do SM 9.7;
   - `formula`: qualquer outro indicador a partir da fórmula transcrita do documento vigente, com avaliação segura da expressão e fonte obrigatória.
 - Regras dos indicadores da RSTE em `parametros_pv_rste.json` (bloco `indicadores`).
-- `resolver_vigente.py --status` confere se as fórmulas do SM 9.2 ainda são da revisão vigente no índice.
-- 11 testes e 2 evals (`indicador-padrao-frequencia`, `indicador-tdfflt-calculo`); critério novo em `tdfflt-submodulo-9-2`.
+- `resolver_vigente.py --status` confere se as fórmulas do Módulo 9 (9.1 a 9.7) ainda são das revisões vigentes no índice.
+- 27 testes e 4 evals (`indicador-padrao-frequencia`, `indicador-tdfflt-calculo`, `indicador-gie-classificacao`, `indicador-seperacm-erac`); critério novo em `tdfflt-submodulo-9-2`.
 
 ### Alterado
 - `SKILL.md`, `calculos.md`, `mapa-temas.md` e README com os comandos de indicadores.
+- O avaliador de expressões opera com listas posição a posição no `modulo9`; no `formula`, listas continuam exigindo `sum`, `min`, `max` ou `len`.
 
 ## [1.2.0] - 2026-12-21
 

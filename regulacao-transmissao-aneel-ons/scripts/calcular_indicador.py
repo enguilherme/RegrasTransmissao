@@ -14,6 +14,17 @@ Subcomandos:
                INDISPFF, TDFFLT, TDFF e os de manutenção (DISP, INDISPMP, INDISPMF, TDF, TFM, TMR por
                tipo de equipamento e LT), a partir dos dados de cada função, equipamento ou circuito.
 
+  modulo9      Indicadores dos Submódulos 9.1, 9.3, 9.4, 9.5, 9.6 e 9.7 do ONS (IN): CCAT, CCAL, DTRP,
+               RMAL, RMCS, RRB, RRBCS, ATLS, CIPER, SM, FREQ, DREQ, ENS, COSEP; SPAC…SPAA, RPAC…RPAA,
+               SEPAC…SEPAA, SEPERACD, SEPERACM, ERAAC…ERAFR; DesvioD, DesvioM, Iapm, Icanc, Imurg,
+               Imemr, Idtp, Isna, Ica, Ico, Iiurg, Iiemr, Ina; ECPA, PCPA; DRSC, QRSC, DRST, ASST,
+               TELEASST, FPTELEASST; DFP, Pst, Plt, K, KS95%, DTHI, DTHT, DTHTS95%. Aceita também os
+               códigos do 9.2 (com --elemento, como sm92).
+
+  gie          Grau de Impacto de Interrupção de Energia (SM 9.1, item 2.14, Tabelas 3 a 6).
+
+  vtcd         Classifica variações de tensão de curta duração (SM 9.7, Quadro 1 e Tabelas 1 e 2).
+
   formula      Qualquer outro indicador (ex.: os do Submódulo 9.2 do ONS) a partir da fórmula
                transcrita do documento vigente. Exige --fonte; não traz fórmula embutida.
 
@@ -28,6 +39,12 @@ Exemplos:
   python3 scripts/calcular_indicador.py sm92 --lista
   python3 scripts/calcular_indicador.py sm92 TDFFLT --ano 2026 \\
       --elemento "C1:NDF=2,HD=8700,ext=180" --elemento "C2:NDF=1,HD=8650,ext=95"
+  python3 scripts/calcular_indicador.py modulo9 --lista
+  python3 scripts/calcular_indicador.py modulo9 RMAL --var NsccMAL=46 --var NtMAL=50
+  python3 scripts/calcular_indicador.py modulo9 DTRP --mes 2026-02 --var Nm=95
+  python3 scripts/calcular_indicador.py gie --visao SIN --carga 25 --tempo 75 \\
+      --data "2026-03-10 19:30" --abrangencia 30 --populacao 22
+  python3 scripts/calcular_indicador.py vtcd --evento B1:0.62@150ms --evento B2:1.2@2s
   python3 scripts/calcular_indicador.py formula --nome DISP --unidade % \\
       --expr "100 * (1 - sum(HI) / HP)" --var "HI=12.5;3.25" --var HP=8760 \\
       --fonte "ONS, Submódulo 9.2, IN, rev. …, item …"
@@ -269,8 +286,22 @@ def _achatar(args):
     return r
 
 
-def avaliar(expr: str, valores: dict):
-    """Avalia a expressão só com números, variáveis, + − × ÷ **, parênteses e sum/min/max/abs/len."""
+def _operar(op, x, y):
+    if isinstance(op, ast.Pow) and abs(y) > 100:
+        raise ErroEntrada("--expr: expoente muito grande")
+    if isinstance(op, ast.Div) and y == 0:
+        raise ErroEntrada("--expr: divisão por zero")
+    try:
+        return OPERADORES[type(op)](x, y)
+    except InvalidOperation:
+        raise ErroEntrada("--expr: operação inválida (ex.: raiz de número negativo)")
+
+
+def avaliar(expr: str, valores: dict, vetorial: bool = False):
+    """Avalia a expressão só com números, variáveis, + − × ÷ **, parênteses e sum/min/max/abs/len.
+
+    Com vetorial=True, as operações com listas são feitas elemento a elemento (listas do mesmo tamanho,
+    ou lista com número), e abs() aceita lista."""
     try:
         arvore = ast.parse(expr, mode="eval")
     except SyntaxError:
@@ -287,23 +318,35 @@ def avaliar(expr: str, valores: dict):
             return valores[n.id]
         if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
             v = ev(n.operand)
+            if isinstance(v, list):
+                if not vetorial:
+                    raise ErroEntrada("--expr: use sum(), min(), max() ou len() para variáveis com vários valores")
+                return [-x for x in v] if isinstance(n.op, ast.USub) else v
             return -v if isinstance(n.op, ast.USub) else v
         if isinstance(n, ast.BinOp) and type(n.op) in OPERADORES:
             x, y = ev(n.left), ev(n.right)
-            if isinstance(x, list) or isinstance(y, list):
-                raise ErroEntrada("--expr: use sum(), min(), max() ou len() para variáveis com vários valores")
-            if isinstance(n.op, ast.Pow) and abs(y) > 100:
-                raise ErroEntrada("--expr: expoente muito grande")
-            if isinstance(n.op, ast.Div) and y == 0:
-                raise ErroEntrada("--expr: divisão por zero")
-            return OPERADORES[type(n.op)](x, y)
+            lx, ly = isinstance(x, list), isinstance(y, list)
+            if lx or ly:
+                if not vetorial:
+                    raise ErroEntrada("--expr: use sum(), min(), max() ou len() para variáveis com vários valores")
+                if lx and ly and len(x) != len(y):
+                    raise ErroEntrada(f"listas de tamanhos diferentes ({len(x)} e {len(y)} valores)")
+                xs = x if lx else [x] * len(y)
+                ys = y if ly else [y] * len(x)
+                return [_operar(n.op, a, b) for a, b in zip(xs, ys)]
+            return _operar(n.op, x, y)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in FUNCOES and not n.keywords:
-            return FUNCOES[n.func.id](*[ev(a) for a in n.args])
+            args = [ev(a) for a in n.args]
+            if n.func.id == "abs" and len(args) == 1 and isinstance(args[0], list):
+                if not vetorial:
+                    raise ErroEntrada("--expr: abs() de uma lista; use sum(), min() ou max() antes")
+                return [abs(v) for v in args[0]]
+            return FUNCOES[n.func.id](*args)
         raise ErroEntrada(f"--expr: elemento não permitido ({ast.dump(n)[:40]}…); use números, variáveis, "
                           "+ - * / **, parênteses e sum/min/max/abs/len")
 
     resultado = ev(arvore)
-    if isinstance(resultado, list):
+    if isinstance(resultado, list) and not vetorial:
         raise ErroEntrada("--expr: o resultado é uma lista; aplique sum(), min() ou max()")
     return resultado
 
@@ -473,6 +516,364 @@ def listar_sm92() -> str:
     return "\n".join(L)
 
 
+# ---------------------------------------------------------------- Módulo 9 (ONS): 9.1, 9.3 a 9.7
+
+INDICADORES_M9 = pathlib.Path(__file__).resolve().parent.parent / "references" / "indicadores_modulo9.json"
+COMPARA = {"<=": operator.le, "<": operator.lt, "==": operator.eq}
+
+
+def carregar_m9() -> dict:
+    return json.loads(INDICADORES_M9.read_text(encoding="utf-8"))
+
+
+def fonte_m9(m9: dict, sub: str, item: str, equacao: str) -> str:
+    s = m9["submodulos"][sub]
+    return (f"ONS, Submódulo {sub}, {s['tipo']}, rev. {s['revisao']}, vigente desde {data_br(s['vigente_desde'])}, "
+            f"item {item}{', ' if '(' in item else ' ('}{equacao}{'' if '(' in item else ')'}")
+
+
+def rodape_m9(m9: dict, sub: str) -> str:
+    s = m9["submodulos"][sub]
+    return (f"> Fórmula do Submódulo {sub}-{s['tipo']}, rev. {s['revisao']} ({s['instrumento']}), conferida no PDF em "
+            f"{data_br(m9['conferido_em'])}; confira se ainda é a revisão vigente (resolver_vigente.py {sub}). "
+            "Os valores apurados e divulgados pelo ONS são a referência oficial.")
+
+
+def achar_m9(m9: dict, codigo: str):
+    alvo = (codigo or "").upper().replace("%", "")
+    for cod, d in m9["indicadores"].items():
+        if alvo in (cod, d["sigla"].upper().replace("%", "")):
+            return cod, d
+    return None, None
+
+
+def dias_do_mes(mes: str):
+    ano, m = ler_mes(mes)
+    return Decimal(calendar.monthrange(ano, m)[1])
+
+
+def calcular_m9(a) -> dict:
+    m9 = carregar_m9()
+    cod, d = achar_m9(m9, a.indicador)
+    if d is None:
+        raise ErroEntrada(f"indicador {a.indicador!r} desconhecido; veja a lista com: modulo9 --lista")
+    listas = set(d.get("listas", []))
+    valores, origem = {}, {}
+    for t in a.var or []:
+        nome, valor, _ = ler_var(t)
+        if nome not in d["variaveis"]:
+            raise ErroEntrada(f"--var {nome}: variável não usada em {d['sigla']} (use {', '.join(d['variaveis'])})")
+        if isinstance(valor, list) and nome not in listas:
+            raise ErroEntrada(f"--var {nome}: informe um valor só")
+        for v in valor if isinstance(valor, list) else [valor]:
+            if v < 0:
+                raise ErroEntrada(f"--var {nome}: valor negativo")
+        valores[nome] = valor if isinstance(valor, list) or nome not in listas else [valor]
+        origem[nome] = "informado"
+    notas = list(d.get("notas", []))
+    for nome, padrao in d.get("padroes", {}).items():
+        if nome in valores:
+            continue
+        if padrao in ("minutos_mes", "dias_mes"):
+            if not a.mes:
+                continue
+            dias = dias_do_mes(a.mes)
+            valores[nome] = dias * 1440 if padrao == "minutos_mes" else dias
+            origem[nome] = f"padrão (--mes {a.mes}): {m9['padroes_especiais'][padrao]}"
+        else:
+            valores[nome] = Decimal(padrao)
+            origem[nome] = "padrão"
+    faltam = [v for v in d["variaveis"] if v not in valores]
+    if faltam:
+        dica = " (ou --mes AAAA-MM)" if any(v in d.get("padroes", {}) for v in faltam) else ""
+        raise ErroEntrada(f"faltam {', '.join(faltam)}{dica}: "
+                          + "; ".join(f"{v} = {d['variaveis'][v]}" for v in faltam))
+    for esq, op, dir_ in d.get("restricoes", []):
+        x, y = avaliar(esq, valores, vetorial=True), avaliar(dir_, valores, vetorial=True)
+        if not COMPARA[op](x, y):
+            raise ErroEntrada(f"dados incoerentes: é preciso {esq} {op} {dir_} (tem {num(x, 6)} e {num(y, 6)})")
+    resultado = avaliar(d["expr"], valores, vetorial=True)
+    r = {"codigo": cod, "sigla": d["sigla"], "nome": d["nome"], "sub": d["sub"], "expr": d["expr"],
+         "fonte": fonte_m9(m9, d["sub"], d["item"], d["equacao"]), "variaveis": d["variaveis"], "valores": valores,
+         "origem": origem, "resultado": resultado, "unidade": d["unidade"], "casas": d.get("casas", 4),
+         "notas": notas, "q": m9}
+    if "faixas" in d:
+        r["faixas"] = classificar_faixas(resultado if isinstance(resultado, list) else [resultado], d["faixas"],
+                                         d.get("casas", 4))
+    if "patamar" in d:
+        pt = d["patamar"]
+        if a.estagio:
+            minimo = pt["por_estagio"].get(str(a.estagio))
+            if minimo is None:
+                raise ErroEntrada(f"--estagio {a.estagio}: use {', '.join(pt['por_estagio'])}")
+            r["patamar"] = {"estagio": a.estagio, "minimo": Decimal(minimo), "item": pt["item"],
+                            "atende": resultado >= Decimal(minimo)}
+        else:
+            notas.append(f"Patamar mínimo mensal (item {pt['item']}): " + "; ".join(
+                f"{e}º estágio {num(Decimal(v), 2)}" for e, v in pt["por_estagio"].items())
+                + ". Informe --estagio para comparar.")
+    return r
+
+
+def classificar_faixas(valores, faixas: dict, casas: int) -> dict:
+    itens = [{"faixa": rot, "quantidade": 0} for rot, _, _ in faixas["itens"]]
+    eventos, limite = [], False
+    for i, v in enumerate(valores, 1):
+        rotulo = None
+        for k, (rot, lo, hi) in enumerate(faixas["itens"]):
+            lo_ok = lo is None or v >= Decimal(str(lo))
+            hi_ok = hi is None or v < Decimal(str(hi)) or (k == len(faixas["itens"]) - 1 and v == Decimal(str(hi)))
+            if lo_ok and hi_ok:
+                rotulo = rot
+                itens[k]["quantidade"] += 1
+                limite = limite or any(x is not None and v == Decimal(str(x)) for x in (lo, hi))
+                break
+        eventos.append({"evento": i, "valor": v, "faixa": rotulo or "fora das faixas"})
+    return {"titulo": faixas["titulo"], "itens": itens, "eventos": eventos, "total": len(valores),
+            "valor_no_limite": limite}
+
+
+def memoria_m9(r: dict) -> str:
+    def fmt(v):
+        return "; ".join(num(x, 6) for x in v) if isinstance(v, list) else num(v, 6)
+    L = [f"# Memória de cálculo — {r['sigla']} ({r['nome']})", "",
+         "| Item | Valor | Fonte |", "|---|---|---|",
+         f"| Fórmula | `{r['sigla']} = {r['expr']}` | {r['fonte']} |"]
+    for nome, desc in r["variaveis"].items():
+        v = r["valores"][nome]
+        soma = f" (Σ = {num(sum(v, Decimal(0)), 6)}; {len(v)} valores)" if isinstance(v, list) and len(v) > 1 else ""
+        L.append(f"| {nome} — {desc} | {fmt(v)}{soma} | {r['origem'][nome]} |")
+    un = f" {r['unidade']}" if not r["unidade"].startswith("(") else ""
+    L += ["", "## Resultado", ""]
+    res = r["resultado"]
+    if isinstance(res, list):
+        L += [f"- {r['sigla']} de cada valor: " + "; ".join(f"#{i} = **{num(x, r['casas'])}{un}**"
+                                                              for i, x in enumerate(res, 1))]
+    else:
+        L += [f"- **{r['sigla']} = {num(res, r['casas'])}{un}**"]
+    if "faixas" in r:
+        f = r["faixas"]
+        L += ["", f"## {f['titulo']}", "", "| Faixa | Número de perturbações |", "|---|---|"]
+        L += [f"| {x['faixa']} | {x['quantidade']} |" for x in f["itens"]] + [f"| TOTAL | {f['total']} |"]
+        if f["valor_no_limite"]:
+            L += ["", "- Há valor igual a um limite entre faixas: a Tabela não diz em qual entra; aqui entrou na faixa "
+                      "que começa nele. Confira."]
+    if "patamar" in r:
+        pt = r["patamar"]
+        L += ["", f"- Patamar mínimo do {pt['estagio']}º estágio (item {pt['item']}): {num(pt['minimo'], 2)} → "
+                  f"**{'atende' if pt['atende'] else 'NÃO atende'}**"]
+    L.append("")
+    if r["notas"]:
+        L += ["## Observações do documento e premissas", ""] + [f"- {x}" for x in r["notas"]] + [""]
+    L.append(rodape_m9(r["q"], r["sub"]))
+    return "\n".join(L)
+
+
+def listar_m9() -> str:
+    m9 = carregar_m9()
+    L = [f"Indicadores do Módulo 9 do ONS (IN), conferidos em {data_br(m9['conferido_em'])}.", ""]
+    por_sub = {}
+    for cod, d in m9["indicadores"].items():
+        por_sub.setdefault(d["sub"], []).append((cod, d))
+    for sub in sorted(set(por_sub) | {"9.2"}):
+        if sub == "9.2":
+            L += ["Submódulo 9.2 (rev. 2020.12): DISPF, TDFFLT, DISPLT, TMR… — veja: sm92 --lista; "
+                  "modulo9 aceita os mesmos códigos com --elemento.", ""]
+            continue
+        s = m9["submodulos"][sub]
+        L.append(f"{s['documento']} — rev. {s['revisao']}, vigente desde {data_br(s['vigente_desde'])}")
+        for cod, d in por_sub[sub]:
+            L.append(f"  {cod:<11} {d['equacao']:<11} item {d['item']:<24} variáveis: {', '.join(d['variaveis'])}")
+        L.append("")
+    L += ["Sem fórmula embutida:"] + [f"  {k}: {v}" for k, v in m9["sem_formula"].items()]
+    return "\n".join(L)
+
+
+# ---------------------------------------------------------------- GIE (SM 9.1, item 2.14)
+
+def pontuar(x: Decimal, faixas, estrito=False):
+    for lim, pts, *_ in faixas:
+        if lim is None or (x < Decimal(str(lim)) if estrito else x <= Decimal(str(lim))):
+            return Decimal(pts)
+
+
+def ler_hora(h: str) -> int:
+    try:
+        hh, mm = h.split(":")
+        t = int(hh) * 60 + int(mm)
+    except ValueError:
+        raise ErroEntrada(f"hora inválida ({h!r}); use HH:MM")
+    if not 0 <= t < 1440:
+        raise ErroEntrada(f"hora inválida ({h!r})")
+    return t
+
+
+def calcular_gie(a) -> dict:
+    m9 = carregar_m9()
+    g = m9["gie"]
+    visao = a.visao.upper()
+    if visao not in g["visoes"]:
+        raise ErroEntrada("--visao: use SIN ou estado")
+    v = g["visoes"][visao]
+    pct = {}
+    for campo in ("carga", "abrangencia", "populacao", "capital", "polo"):
+        bruto = getattr(a, campo)
+        if bruto is None:
+            continue
+        x = dec(bruto, f"--{campo}")
+        if not 0 <= x <= 100:
+            raise ErroEntrada(f"--{campo}: percentual entre 0 e 100")
+        pct[campo] = x
+    for campo in ("carga", "abrangencia", "populacao"):
+        if campo not in pct:
+            raise ErroEntrada(f"informe --{campo} (% {v['base']})")
+    tempo = dec(a.tempo, "--tempo")
+    if tempo <= 0:
+        raise ErroEntrada("--tempo: tempo médio de interrupção em minutos, maior que zero")
+    try:
+        quando = dt.datetime.strptime(a.data, "%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        raise ErroEntrada("--data: use \"AAAA-MM-DD HH:MM\" (início da interrupção)")
+    if a.feriado or quando.weekday() == 6:
+        dia = "domingo_feriado"
+    elif quando.weekday() == 5:
+        dia = "sabado"
+    else:
+        dia = "util"
+    minuto = quando.hour * 60 + quando.minute
+    nome_dia = {"util": "dia útil", "sabado": "sábado", "domingo_feriado": "domingo ou feriado"}[dia]
+    p_periodo = next(Decimal(p) for ini, fim, p in g["faixas_comuns"]["periodo"][dia]
+                     if ler_hora(ini) <= minuto < (1440 if fim == "24:00" else ler_hora(fim)))
+    notas = list(g["notas"])
+    p_abr = pontuar(pct["abrangencia"], v["abrangencia"])
+    criterio_abr = f"{num(pct['abrangencia'], 2)}% da área"
+    if a.duas_macro:
+        if visao != "SIN":
+            raise ErroEntrada("--duas-macro só vale para a visão SIN")
+        if pct["abrangencia"] > 70:
+            p_abr, criterio_abr = Decimal(v["abrangencia_duas_macro"]), f"{criterio_abr}, > 70% das 2 macro-regiões"
+    cp = max(pct.get("capital", Decimal(0)), pct.get("polo", Decimal(0)))
+    if cp > 0:
+        p_cp = pontuar(cp, v["capital_polo"], estrito=True)
+        if p_cp > p_abr:
+            p_abr, criterio_abr = p_cp, f"{num(cp, 2)}% da capital ou do polo industrial (2.14.3.4)"
+    fatores = [
+        ("Carga interrompida", f"{num(pct['carga'], 2)}% {v['base']}", pontuar(pct["carga"], v["carga"])),
+        ("Tempo médio", f"{num(tempo, 2)} min", pontuar(tempo, g["faixas_comuns"]["tempo"]["limites"])),
+        ("Período do dia", f"{quando:%d/%m/%Y %H:%M} ({nome_dia})", p_periodo),
+        ("Abrangência", criterio_abr, p_abr),
+        ("População", f"{num(pct['populacao'], 2)}% {v['base']}", pontuar(pct["populacao"], v["populacao"])),
+    ]
+    gie = sum((p for _, _, p in fatores), Decimal(0))
+    classe = next(nome for lim, nome in v["classes"] if gie <= Decimal(lim))
+    return {"visao": visao, "fatores": fatores, "gie": gie, "classe": classe, "notas": notas,
+            "fonte": fonte_m9(m9, g["sub"], g["item"], g["equacao"]) + f", {v['tabela_matriz']} e {v['tabela_classe']}",
+            "q": m9}
+
+
+def memoria_gie(r: dict) -> str:
+    L = [f"# Memória de cálculo — GIE, visão {r['visao']}", "",
+         "| Fator | Dado | Pontuação |", "|---|---|---|"]
+    L += [f"| {f} | {dado} | {format(p, '.2f').replace('.', ',')} |" for f, dado, p in r["fatores"]]
+    L += ["", "## Resultado", "", f"- GIE = Σ pontuações = **{r['gie']:.2f}** → **{r['classe']}**".replace(".", ",", 1),
+          f"- Fonte: {r['fonte']}", "", "## Observações do documento e premissas", ""]
+    L += [f"- {x}" for x in r["notas"]] + ["", rodape_m9(r["q"], "9.1")]
+    return "\n".join(L)
+
+
+# ---------------------------------------------------------------- VTCD (SM 9.7, item 4)
+
+def ler_duracao(t: str, campo: str) -> Decimal:
+    t = t.strip().lower()
+    for suf, fator in (("ms", Decimal("0.001")), ("min", Decimal(60)), ("s", Decimal(1))):
+        if t.endswith(suf):
+            return dec(t[: -len(suf)], campo) * fator
+    return dec(t, campo)
+
+
+def classificar_vtcd(amp: Decimal, dur: Decimal, v: dict) -> dict:
+    ciclo = Decimal(v["ciclo_ms"]) / 1000
+    if dur > 60:
+        return {"tipo": None, "motivo": "duração acima de 1 minuto: não é VTCD (Quadro 1)"}
+    momentanea = dur <= 3
+    if amp < Decimal("0.1"):
+        tipo, tabela = ("IMT" if momentanea else "ITT"), "afundamento"
+    elif amp < Decimal("0.9"):
+        tipo, tabela = ("AMT" if momentanea else "ATT"), "afundamento"
+    elif amp > Decimal("1.1"):
+        tipo, tabela = ("EMT" if momentanea else "ETT"), "elevacao"
+    else:
+        return {"tipo": None, "motivo": "amplitude entre 0,9 e 1,1 pu: não é VTCD"}
+    if dur < ciclo and tipo != "IMT":
+        return {"tipo": None, "motivo": "duração menor que 1 ciclo: não é VTCD (Quadro 1)"}
+    linhas = v["afundamento_amplitudes"] if tabela == "afundamento" else v["elevacao_amplitudes"]
+    linha = None
+    for rot, lo, hi in linhas:
+        lo_d, hi_d = (Decimal(lo) if lo else None), (Decimal(hi) if hi else None)
+        if lo_d is None and amp < hi_d:
+            linha = rot
+        elif rot.startswith("[") and lo_d <= amp <= hi_d:
+            linha = rot
+        elif lo_d is not None and amp > lo_d and (hi_d is None or amp <= hi_d):
+            linha = rot
+        if linha:
+            break
+    coluna = None if dur < ciclo else next(rot for rot, lim in v["duracoes"] if dur <= Decimal(lim))
+    return {"tipo": tipo, "tabela": tabela, "linha": linha, "coluna": coluna}
+
+
+def calcular_vtcd(a) -> dict:
+    m9 = carregar_m9()
+    v = m9["vtcd"]
+    if not a.evento:
+        raise ErroEntrada("informe ao menos um --evento [ID:]AMPLITUDE_PU@DURAÇÃO (ex.: 0.62@150ms)")
+    eventos = []
+    for i, t in enumerate(a.evento, 1):
+        rotulo, sep, resto = t.partition(":")
+        if not sep:
+            rotulo, resto = f"#{i}", t
+        amp_s, arroba, dur_s = resto.partition("@")
+        if not arroba:
+            raise ErroEntrada(f"--evento {t!r}: use [ID:]AMPLITUDE_PU@DURAÇÃO (ex.: 0.62@150ms, 1.2@2s)")
+        amp, dur = dec(amp_s, f"--evento {rotulo}: amplitude"), ler_duracao(dur_s, f"--evento {rotulo}: duração")
+        if amp < 0 or dur <= 0:
+            raise ErroEntrada(f"--evento {rotulo}: amplitude ≥ 0 e duração > 0")
+        eventos.append({"id": rotulo.strip(), "amplitude_pu": amp, "duracao_s": dur, **classificar_vtcd(amp, dur, v)})
+    tabelas = {}
+    for nome, linhas in (("afundamento", v["afundamento_amplitudes"]), ("elevacao", v["elevacao_amplitudes"])):
+        tabelas[nome] = {rot: {c: 0 for c, _ in v["duracoes"]} for rot, _, _ in linhas}
+    for e in eventos:
+        if e["tipo"] and e["coluna"]:
+            tabelas[e["tabela"]][e["linha"]][e["coluna"]] += 1
+    return {"eventos": eventos, "tabelas": tabelas, "notas": v["notas"],
+            "fonte": fonte_m9(m9, v["sub"], v["item"], "Quadro 1 e Tabelas 1 e 2"), "q": m9}
+
+
+def memoria_vtcd(r: dict) -> str:
+    nomes = {"IMT": "Interrupção momentânea", "AMT": "Afundamento momentâneo", "EMT": "Elevação momentânea",
+             "ITT": "Interrupção temporária", "ATT": "Afundamento temporário", "ETT": "Elevação temporária"}
+    L = ["# Classificação de VTCD", "", f"Fonte: {r['fonte']}", "",
+         "| Evento | Amplitude (pu) | Duração (s) | Tipo | Célula da tabela |", "|---|---|---|---|---|"]
+    for e in r["eventos"]:
+        if e["tipo"]:
+            cel = f"{'Tab. 1' if e['tabela'] == 'afundamento' else 'Tab. 2'}: {e['linha']} × {e['coluna'] or '< 1 ciclo'}"
+            L.append(f"| {e['id']} | {num(e['amplitude_pu'], 4)} | {num(e['duracao_s'], 5)} | "
+                     f"{e['tipo']} — {nomes[e['tipo']]} | {cel} |")
+        else:
+            L.append(f"| {e['id']} | {num(e['amplitude_pu'], 4)} | {num(e['duracao_s'], 5)} | — | {e['motivo']} |")
+    for nome, titulo in (("afundamento", "Tabela 1 — afundamentos (e interrupções)"), ("elevacao", "Tabela 2 — elevações")):
+        t = r["tabelas"][nome]
+        colunas = list(next(iter(t.values())))
+        if not any(n for linha in t.values() for n in linha.values()):
+            continue
+        L += ["", f"## {titulo}", "", "| Amplitude (pu) | " + " | ".join(colunas) + " |",
+              "|---|" + "---|" * len(colunas)]
+        L += [f"| {rot} | " + " | ".join(str(n) for n in linha.values()) + " |" for rot, linha in t.items()]
+    L += ["", "## Observações do documento e premissas", ""] + [f"- {x}" for x in r["notas"]]
+    L += ["", rodape_m9(r["q"], "9.7")]
+    return "\n".join(L)
+
+
 # ---------------------------------------------------------------- JSON e linha de comando
 
 def para_json(tipo: str, r: dict) -> str:
@@ -489,7 +890,7 @@ def para_json(tipo: str, r: dict) -> str:
             return {k: conv(x) for k, x in v.items() if k not in ("p", "regra", "q")}
         return v
     saida = {"indicador": tipo, **conv(r)}
-    if "q" in r:
+    if "q" in r and "def" in r:
         saida["fonte"] = fonte_sm92(r["q"], r["def"])
     if "p" in r:
         saida["parametros"] = f"RSTE Mód. 4 rev. {r['p']['revisao']}, conferidos em {r['p']['conferido_em']}"
@@ -533,6 +934,33 @@ def main():
                    help="[ID:]VAR=VALOR,VAR=VALOR — uma função, equipamento ou circuito por opção")
     m.add_argument("--ano", type=int, help="ano civil: define 8.760 ou 8.784 h e o HP padrão")
     m.add_argument("--json", action="store_true")
+
+    n = sub.add_parser("modulo9", help="indicadores dos Submódulos 9.1 a 9.7 do ONS (CCAT, SPAC, Iapm, ECPA, DRSC, DFP…)")
+    n.add_argument("indicador", nargs="?", help="código do indicador (ex.: RMAL, SEPERACM, DesvioD); veja --lista")
+    n.add_argument("--lista", action="store_true", help="lista os indicadores por submódulo, com equações e variáveis")
+    n.add_argument("--var", action="append", help="NOME=VALOR ou NOME=V1;V2;V3 (variáveis do indicador)")
+    n.add_argument("--mes", help="mês AAAA-MM: preenche minutos ou dias do mês quando a fórmula usa")
+    n.add_argument("--estagio", type=int, help="estágio do ERAC, para comparar o SEPERACM com o patamar")
+    n.add_argument("--elemento", action="append", help="para os códigos do 9.2 (como em sm92)")
+    n.add_argument("--ano", type=int, help="para os códigos do 9.2 (como em sm92)")
+    n.add_argument("--json", action="store_true")
+
+    gi = sub.add_parser("gie", help="Grau de Impacto de Interrupção de Energia (SM 9.1, item 2.14)")
+    gi.add_argument("--visao", required=True, help="SIN ou estado")
+    gi.add_argument("--carga", help="carga interrompida, % da macro-região (SIN) ou do estado")
+    gi.add_argument("--tempo", required=True, help="tempo médio de interrupção (min)")
+    gi.add_argument("--data", required=True, help="início da interrupção, \"AAAA-MM-DD HH:MM\"")
+    gi.add_argument("--feriado", action="store_true", help="o dia é feriado (pontua como domingo)")
+    gi.add_argument("--abrangencia", help="área atingida, % da macro-região ou do estado")
+    gi.add_argument("--capital", help="% da capital atingida (2.14.3.4)")
+    gi.add_argument("--polo", help="% do polo industrial atingido (2.14.3.4)")
+    gi.add_argument("--populacao", help="população atingida, % da macro-região ou do estado")
+    gi.add_argument("--duas-macro", action="store_true", help="SIN: abrangência > 70%% das 2 macro-regiões")
+    gi.add_argument("--json", action="store_true")
+
+    vt = sub.add_parser("vtcd", help="classifica VTCD pelo Quadro 1 e Tabelas 1 e 2 do SM 9.7")
+    vt.add_argument("--evento", action="append", help="[ID:]AMPLITUDE_PU@DURAÇÃO, ex.: 0.62@150ms, 1.2@2s, 0.05@40s")
+    vt.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
     try:
@@ -545,6 +973,22 @@ def main():
                 print(listar_sm92())
                 return
             r, mem = calcular_sm92(a), memoria_sm92
+        elif a.cmd == "modulo9":
+            if a.lista or not a.indicador:
+                print(listar_m9())
+                return
+            if achar_m9(carregar_m9(), a.indicador)[0] is None and a.indicador.upper() in carregar_sm92()["indicadores"]:
+                if a.var:
+                    raise ErroEntrada(f"{a.indicador.upper()} é do Submódulo 9.2: informe os dados com --elemento "
+                                      "(veja sm92 --lista)")
+                a.cmd = "sm92"
+                r, mem = calcular_sm92(a), memoria_sm92
+            else:
+                r, mem = calcular_m9(a), memoria_m9
+        elif a.cmd == "gie":
+            r, mem = calcular_gie(a), memoria_gie
+        elif a.cmd == "vtcd":
+            r, mem = calcular_vtcd(a), memoria_vtcd
         else:
             r, mem = calcular_formula(a), memoria_formula
     except ErroEntrada as ex:

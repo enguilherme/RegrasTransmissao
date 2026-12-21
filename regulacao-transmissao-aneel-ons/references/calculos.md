@@ -143,9 +143,62 @@ python3 scripts/calcular_indicador.py sm92 DISPLT --ano 2026 --elemento "C1:HD=8
 - As faixas normal, alerta e insatisfatória (item 3.15) não estão no documento: o ONS as fixa provisoriamente.
 - Antes de usar, `resolver_vigente.py --status` confere se o 9.2-IN do índice ainda é a rev. 2020.12.
 
+### Indicadores dos Submódulos 9.1, 9.3 a 9.7 do ONS — `modulo9`
+
+As fórmulas estão em `indicadores_modulo9.json`, conferidas nos PDFs, com item e número da equação, por submódulo:
+
+| Submódulo (IN) | Revisão (vigência) | Indicadores |
+|---|---|---|
+| 9.1 Confiabilidade da Rede Básica | 2026.04 (01/05/2026) | CCAT (Eq. 1), CCAL (2), DTRP (3), RMAL (4), RMCS (5), RRB (6), RRBCS (7), ATLS (8), CIPER (9, com faixas da Tabela 1), SM (10, faixas da Tabela 2), FREQ (11), DREQ (12), ENS (13), COSEP (15); GIE (14) no subcomando `gie` |
+| 9.3 Sistemas de proteção | 2020.12 (01/01/2021) | SPAC, SPAI, SPRA, SPAA (1 a 4); RPAC, RPAI, RPRA, RPAA (5 a 8); SEPAC, SEPAI, SEPRA, SEPAA (9 a 12); SEPERACD (13), SEPERACM (14, com patamar do item 4.6.6.1); ERAAC, ERAAI, ERARA, ERARS, ERARI, ERAFR (15 a 20) |
+| 9.4 Programações | 2020.12 (01/01/2021) | DesvioD (1), DesvioM (2), Iapm (3), Icanc (4), Imurg (5), Imemr (6), Idtp (7), Isna (8), Ica (9), Ico (10), Iiurg (11), Iiemr (12), Ina (13) |
+| 9.5 Providências | 2021.06 (02/07/2021) | ECPA (1), PCPA (2) |
+| 9.6 Supervisão, controle e telecom | 2026.04 (01/05/2026) | DRSCi (1 e 2), QRSCi (3 e 4), DRST (5), ASST (6), TELEASST (7), FPTELEASST (8) |
+| 9.7 Qualidade de energia | 2026.04 (01/05/2026) | DFP (1), Pst (3), Plt (4), K (5), KS95% (5.2.2.2), DTHI (6), DTHT (7), DTHTS95% (5.3.2.4); VTCD no subcomando `vtcd` |
+
+```
+python3 scripts/calcular_indicador.py modulo9 --lista
+python3 scripts/calcular_indicador.py modulo9 RMAL --var NsccMAL=46 --var NtMAL=50
+python3 scripts/calcular_indicador.py modulo9 DTRP --mes 2026-02 --var Nm=95
+python3 scripts/calcular_indicador.py modulo9 CIPER --var "MWCI=150;900" --var "PS=1000;1500"
+python3 scripts/calcular_indicador.py modulo9 SEPERACM --mes 2026-04 --estagio 4 --var "SEPERACD=1;1;…;0.5"
+python3 scripts/calcular_indicador.py modulo9 DRSC --mes 2026-04 --var NPRS=200 --var "TI=600;1200"
+```
+
+- Cada `--var NOME=valor` é uma variável da fórmula; nas que valem por evento, hora, mês ou recurso, use `;` entre os valores (`--lista` mostra as variáveis). As contas com listas são feitas posição a posição.
+- `--mes` preenche os minutos do mês (DTRP, DRSCi, QRSCi) e os dias do mês (SEPERACM) quando não informados; no DFP, `X` (minutos com distúrbio) vale 0 se omitido.
+- O script recusa dados incoerentes (ex.: mais perturbações sem corte que o total, DesvioD sem 24 horas, Plt sem 12 valores de Pst, SEPERACM sem um valor por dia do mês).
+- Os critérios de apuração do documento (violações com menos de 10 minutos, distúrbios, banda morta, expurgos do Submódulo 2.12) entram antes, nos dados; a memória de cálculo os lista.
+- PstD95%, PltS95%, KS95% e DTHTS95% partem de valores diários do medidor (percentil de 95%); o script só toma o maior dos 7 dias.
+- Códigos do 9.2 também funcionam em `modulo9`, com `--elemento`, como no `sm92`.
+
+### GIE — `gie` (SM 9.1, item 2.14)
+
+Soma as pontuações dos 5 fatores pelas Tabelas 3 (visão SIN) ou 5 (visão Estado) e classifica pelas Tabelas 4 ou 6:
+
+```
+python3 scripts/calcular_indicador.py gie --visao SIN --carga 25 --tempo 75 \
+    --data "2026-03-10 19:30" --abrangencia 30 --populacao 22
+```
+
+- Percentuais da macro-região (SIN) ou do estado; `--tempo` é o tempo médio de interrupção em minutos; `--data` é o início, que define dia útil, sábado ou domingo (`--feriado` para feriado) e a faixa do horário.
+- Com `--capital` ou `--polo`, pontua-se o maior entre a área atingida e o critério de capital/polo (2.14.3.4). `--duas-macro` dá 2,00 quando a abrangência passa de 70% das duas macro-regiões.
+- Interpretações registradas na memória: limite superior de cada faixa entra nela; horários como [início, fim); na Tabela 3, "até 50% da capital" lido como < 50%.
+- Interrupção em duas macro-regiões: rode para as duas e adote a classificação mais severa (2.14.3.2 b).
+
+### VTCD — `vtcd` (SM 9.7, item 4)
+
+Classifica cada evento (amplitude em pu, duração em ms, s ou min) pelo Quadro 1 e conta nas Tabelas 1 (afundamentos e interrupções) e 2 (elevações):
+
+```
+python3 scripts/calcular_indicador.py vtcd --evento B1:0.62@150ms --evento B2:1.2@2s --evento B3:0.05@40s
+```
+
+- Informe eventos já agregados por fases e no tempo (6.1.18 a 6.1.22). Eventos acima de 1 minuto, entre 0,9 e 1,1 pu ou com afundamento/elevação menor que 1 ciclo não são VTCD.
+
 ### Outros indicadores — `formula`
 
-Para indicador sem fórmula embutida (TEIFa, TEIP, TEIFOPER e TEIPOPER do SM 9.2, ou de outro documento):
+Para indicador sem fórmula embutida (TEIFa, TEIP, TEIFOPER e TEIPOPER do SM 9.2, uma revisão nova de submódulo ainda não conferida, ou outro documento):
 
 1. Rode `python3 scripts/resolver_vigente.py <submódulo>` e abra o documento vigente (no ONS, o tipo IN traz as fórmulas).
 2. Transcreva a fórmula do item, com a definição de cada variável e a unidade.

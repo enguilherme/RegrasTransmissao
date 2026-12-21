@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: indicador-gie-classificacao
+expected_outcome: |
+  A resposta usa o Submódulo 9.1, tipo IN, rev. 2026.04 (vigente desde 01/05/2026), item 2.14 (Eq. 14),
+  com a matriz da Tabela 3 (visão SIN) e a classificação da Tabela 4.
+  Pontuações: carga 25% → 1,00 (20% < C ≤ 40%); tempo 75 min → 1,00 (60 < T ≤ 90); dia útil 19h30 → 2,00
+  (18:00–22:00); abrangência 30% → 1,00 (20% < A ≤ 40%); população 22% → 1,00 (20% < P ≤ 40%).
+  GIE = 6,00 → "Perturbação de grande porte" (5,5 < GIE ≤ 7,0).
