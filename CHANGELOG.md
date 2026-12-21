@@ -6,6 +6,7 @@
 - Casos de teste (evals) em `regulacao-transmissao-aneel-ons/evals/`: 12 perguntas com resultado esperado e critérios verificáveis.
 - Testes automáticos em `tests/test_indices.py` para o script e a consistência dos índices.
 - Script `gerar_indice_md.py`, que regera a lista de `ons-procedimentos-de-rede.md` a partir do TSV.
+- GitHub Action de release: ao enviar uma tag `v*`, roda os testes, gera o `.zip` da skill e publica o release com as notas do CHANGELOG.
 - `resolver_vigente.py` mostra a data do instantâneo e avisa quando o índice passa de 60 dias (data registrada na primeira linha de `pr_vigentes.tsv`).
 
 ### Alterado

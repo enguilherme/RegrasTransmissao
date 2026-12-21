@@ -126,6 +126,24 @@ São execuções reais do modelo (cobradas) e precisam de acesso a `ons.org.br`.
 
 Contribuições são bem-vindas por issue ou pull request, sempre com o link do documento oficial que justifica a mudança.
 
+## Como publicar uma versão
+
+O release é publicado automaticamente pela GitHub Action `.github/workflows/release.yml` quando uma tag `v*` chega ao GitHub.
+
+1. Registre a versão no `CHANGELOG.md`, com o título no formato `## [1.2.0] - AAAA-MM-DD`, e mescle no `main`.
+2. Crie e envie a tag a partir do `main`:
+
+   ```bash
+   git fetch origin main
+   git tag v1.2.0 origin/main
+   git push origin v1.2.0
+   ```
+
+   Pelo site também funciona: em **Releases**, **Draft a new release**, digite a tag nova com destino `main` e publique; a Action anexa o `.zip` e as notas.
+3. A Action confere que a tag está no `main` e no `CHANGELOG.md`, roda os testes, gera `regulacao-transmissao-aneel-ons.zip` (sem `evals/`) e publica o release com a seção da versão no CHANGELOG. Uma tag com hífen (ex.: `v1.2.0-rc1`) sai como pré-lançamento.
+
+Se algum passo falhar, o release não é publicado: veja o erro na aba **Actions**, corrija, apague a tag (`git push origin :v1.2.0`) e crie de novo.
+
 ## Licença
 
 O código e os textos próprios deste repositório estão sob a licença MIT (veja `LICENSE`). A licença **não** se aplica às normas e documentos da ANEEL e do ONS, que pertencem aos seus titulares e devem ser consultados nas fontes oficiais.
