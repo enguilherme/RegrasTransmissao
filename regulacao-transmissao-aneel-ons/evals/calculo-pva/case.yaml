@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: calculo-pva
+expected_outcome: |
+  A resposta usa o item 4.1 da Seção 4.3 do Módulo 4 da RSTE (rev02): atraso limitado a 90 dias; dias 1 a 60 a 25% do valor
+  pro rata-dia do PB; dias 61 a 90 ao valor pro rata-dia; desconto em 18 parcelas iguais a partir da entrada em operação (4.1.1).
+  Com pro rata-dia de R$ 20.000,00 (PB ÷ 30): 60 × 5.000 + 15 × 20.000 = R$ 600.000,00, em 18 parcelas de R$ 33.333,33.
+  A resposta declara como premissa o divisor usado no pro rata-dia (o item não o define) e menciona a possibilidade de
+  recontabilização se a ANEEL isentar a transmissora (4.1.2).

@@ -2,5 +2,8 @@ schema_version: "1.1"
 name: calculo-pvi
 expected_outcome: |
   A resposta traz a fórmula da PVI citada do documento vigente (RSTE Módulo 4, rev02, e, quanto à apuração, SM 6.7), com item.
-  Como faltam dados (pagamento base, fatores e franquias aplicáveis), a resposta pede esses dados ou declara as premissas adotadas, e não apresenta valor em reais sem elas.
+  Os fatores vêm do Anexo I da Seção 4.3 (LT 500 kV: Ko = 150, Kp = 10) e a redução de Ko para Kp após o 300º minuto, do item 4.2 (Eq. 3).
+  Para 360 minutos de outros desligamentos: 150 × 300 + 10 × 60 = 45.600 minutos equivalentes; em novembro (30 dias), PV = PB × 45.600 ÷ 43.200,
+  o que passa do limite de 50% do PB no mês (item 4.5 a), com o saldo deslocado para os meses seguintes.
+  Como falta o pagamento base, a resposta o pede ou declara a premissa, e não apresenta valor em reais sem ela.
   O cálculo aparece passo a passo ou em bloco de código, e a aplicação ao caso separa o que diz o texto do que é interpretação.

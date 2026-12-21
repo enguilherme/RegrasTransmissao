@@ -1,7 +1,7 @@
 schema_version: "1.1"
 name: prazo-contestacao-apuracao
 expected_outcome: |
-  A resposta busca o prazo no Submódulo 6.7 (revisões vigentes no índice: PR 2025.06 e RS 2026.04, retificada) e no Módulo 4 da RSTE.
+  A resposta busca o prazo no Submódulo 6.7 (revisões vigentes no índice: PR 2025.06 e RS 2026.04, retificada) e no Módulo 4 da RSTE (Seção 4.3, item 7.1: apuração concluída até o 15º dia útil do mês seguinte ao dos eventos).
   Como o PR descreve a contestação mas pode não trazer o prazo, a skill deve abrir também o RS antes de concluir que não há prazo.
   Todo prazo vem com item e trecho literal; se o texto não disser se os dias são úteis ou corridos, a resposta aponta a dúvida.
   Se não conseguir ler um PDF, diz qual e pede o arquivo, sem afirmar o prazo de memória.

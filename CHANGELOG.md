@@ -3,17 +3,25 @@
 ## [1.2.0] - 2026-12-21
 
 ### Adicionado
-- Calculadora de Parcela Variável `scripts/calcular_pv.py` (PVI e PVRO): memória de cálculo em Markdown ou JSON, faixas de fator K por evento ou acumuladas no mês, fator de redução para restrição operativa, teto, eventos excluídos e eventos que atravessam a virada do mês. Não traz parâmetros normativos embutidos e recusa calcular sem a fonte de cada um.
+- Calculadora de Parcela Variável `scripts/calcular_pv.py`, com memória de cálculo em Markdown ou JSON:
+  - modo RSTE (`--rste FAMÍLIA`): fatores Ko e Kp do Anexo I e regras da Seção 4.3 do Módulo 4, rev02 (REN 1.137/2025), cada uma com o seu item — desligamento programado, outros desligamentos (Ko até o 300º minuto), intervenção energizada (4.2.1), urgência (4.2.2), atraso na devolução (4.2.3), religamento não atendido (4.2.4/4.2.5), devolução antecipada (4.2.6), cancelamento com menos de 5 dias (6.5), manutenção de 20 a 30 h (5.3.3) e restrição operativa (PVRO, Eq. 4);
+  - PVC da FT – Conversora (Eq. 5, com o adicional de 0,025) e PVA (item 4.1, com 18 parcelas);
+  - limites do item 4.5: 50% do PB no mês com saldo deslocado e, com os dados da transmissora, os de 12 meses;
+  - Ko/Kp próprios da concessão (item 2.1.4) com fonte obrigatória, e modo com parâmetros próprios para outra revisão;
+  - `--regras [FAMÍLIA]` lista famílias, tipos de evento, limites, isenções e critérios especiais.
+- `references/parametros_pv_rste.json` e `references/rste-parcela-variavel.md`: Seção 4.3 do Módulo 4 conferida no PDF, item a item.
 - Calculadora de prazos `scripts/calcular_prazo.py`: vencimento em dias corridos e úteis, dias entre duas datas, feriados nacionais (com Sexta-feira Santa pela Páscoa), pontos facultativos e feriados locais opcionais.
 - `resolver_vigente.py --tema`: do assunto da pergunta aos documentos do mapa de temas, com a revisão vigente de cada submódulo.
-- `resolver_vigente.py --status`: data e idade de todos os índices; `--vigentes` esconde revisões superadas.
-- Guia `references/calculos.md` com o fluxo de cálculo e o formato de entrada.
+- `resolver_vigente.py --status`: data e idade de todos os índices e dos parâmetros da PV; `--vigentes` esconde revisões superadas.
+- Guia `references/calculos.md` com o fluxo de cálculo, os tipos de evento e o formato de entrada.
 - README: seção "Comandos por funcionalidade".
-- 31 testes novos (`tests/test_calculos.py`) e 2 evals novos (cálculo de PVI com dados e vencimento de prazo).
+- 43 testes novos (`tests/test_calculos.py`) e 3 evals novos (cálculo de PVI com dados, PVA e vencimento de prazo).
 
 ### Alterado
-- `SKILL.md`: tabela de ferramentas, seção "Cálculos" e descrição que menciona os cálculos.
-- Eval `calculo-pvi`: novo critério contra fatores de memória.
+- `references/aneel-rste.md`: instrumento (REN) e data de vigência de cada módulo e lista de seções, conferidos nos PDFs de 21/12/2026. A descrição do Módulo 6 foi corrigida: ele trata das obrigações do ONS (acesso, contratos, MUST, medição, BDIT), não de intervenções.
+- `references/mapa-temas.md`: referências à RSTE por seção e item; retiradas as que apontavam o Módulo 6 para intervenções, perturbações, supervisão, teleassistência e contingência; novas linhas para PVA, PVC, capacidade operativa, encargos, BDIT, queimadas, equipamento reserva e força maior.
+- `SKILL.md`: tabela de ferramentas, seção "Cálculos" com o modo RSTE e a conferência da revisão, e descrição que menciona os cálculos.
+- Evals de PV (`calculo-pvi`, `calculo-pvi-com-dados`, `desligamento-programado-excedido`) e outros três com os itens e valores conferidos na Seção 4.3.
 
 ## [1.1.0] - 2026-12-21
 

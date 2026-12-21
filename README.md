@@ -20,7 +20,7 @@ Quando você faz uma pergunta regulatória ou operativa, a skill segue um fluxo 
 3. **Lê o texto vigente** no PDF oficial, em vez de responder de memória.
 4. **Resolve conflitos pela hierarquia**: RSTE (ANEEL) > Procedimentos de Rede > MPO > Referências.
 5. **Responde com citação verificável**: resposta direta, depois o fundamento com acervo, documento, tipo, revisão, data de vigência e item, com um trecho curto entre aspas e o link do PDF lido.
-6. **Calcula quando a pergunta pede um número**: Parcela Variável (PVI/PVRO) com memória de cálculo, vencimento de prazos em dias corridos e úteis, e indicadores passo a passo. Fatores, faixas e tetos vêm do documento vigente, com o item; os scripts não têm nenhum desses valores embutido.
+6. **Calcula quando a pergunta pede um número**: Parcela Variável (PVI, PVRO, PVC e PVA) com memória de cálculo, vencimento de prazos em dias corridos e úteis, e indicadores passo a passo. Na PV, usa os fatores Ko e Kp do Anexo I e as regras da Seção 4.3 do Módulo 4 da RSTE (rev02, conferida no PDF), cada um com o seu item; para concessões com fatores próprios no contrato, aceita os fatores informados com a fonte.
 
 Ela se recusa a usar fontes fora desses quatro acervos. Se a resposta depender de outro documento (contrato de concessão, despacho, nota técnica, versão histórica), ela avisa e diz qual documento seria necessário.
 
@@ -30,7 +30,9 @@ Ela se recusa a usar fontes fora desses quatro acervos. Se a resposta depender d
 regulacao-transmissao-aneel-ons/
 ├── SKILL.md                         # instruções da skill (fluxo, formato, limites)
 ├── references/
-│   ├── aneel-rste.md                # índice dos 6 módulos da RSTE e revisões vigentes
+│   ├── aneel-rste.md                # módulos da RSTE: revisão, REN, vigência e seções
+│   ├── rste-parcela-variavel.md     # Mód. 4, Seção 4.3 (PV) resumida item a item
+│   ├── parametros_pv_rste.json      # Ko/Kp do Anexo I, tipos de evento, limites e isenções (usado pela calculadora)
 │   ├── ons-procedimentos-de-rede.md # lista de submódulos e tipos (gerada a partir do TSV)
 │   ├── pr_vigentes.tsv              # fonte única: submódulo, tipo, revisão, vigência e link
 │   ├── ons-mpo.md                   # como navegar o MPO e as MOPs
@@ -39,7 +41,7 @@ regulacao-transmissao-aneel-ons/
 │   └── calculos.md                  # como calcular PV, prazos e indicadores
 ├── scripts/
 │   ├── resolver_vigente.py          # revisão vigente, busca por tema/título, idade dos índices
-│   ├── calcular_pv.py               # Parcela Variável (PVI/PVRO) com memória de cálculo
+│   ├── calcular_pv.py               # Parcela Variável (PVI, PVRO, PVC, PVA) com memória de cálculo
 │   ├── calcular_prazo.py            # vencimento em dias corridos e úteis
 │   └── gerar_indice_md.py           # regera a lista do .md a partir do TSV
 └── evals/                           # casos de teste da skill (não precisam ir no .zip)
@@ -103,7 +105,9 @@ Na conversa, basta perguntar: a skill escolhe e roda os scripts sozinha. Os coma
 | Revisão vigente de submódulo | `python3 scripts/resolver_vigente.py 6.7` | "Qual a revisão vigente do 6.7?" |
 | Busca pelo título | `python3 scripts/resolver_vigente.py --busca proteção` | "Qual submódulo trata de proteção?" |
 | Idade dos índices | `python3 scripts/resolver_vigente.py --status` | "Os índices da skill estão atualizados?" |
-| Cálculo de PVI/PVRO | `python3 scripts/calcular_pv.py entrada.json` | "Calcule a PVI deste desligamento…" |
+| Regras de PV da RSTE (famílias, Ko/Kp, tipos, limites) | `python3 scripts/calcular_pv.py --regras LT-500kV` | "Quais os fatores Ko e Kp de uma LT 500 kV?" |
+| Cálculo de PVI/PVRO/PVC | `python3 scripts/calcular_pv.py --rste LT-500kV --pb 850000 --mes 2026-11 --evento "outros,390"` | "Calcule a PVI deste desligamento…" |
+| Cálculo de PVA | `python3 scripts/calcular_pv.py --pva 75 --pb 600000 --mes 2026-11` | "Quanto pagamos de PVA por 75 dias de atraso?" |
 | Vencimento de prazo | `python3 scripts/calcular_prazo.py 2027-01-05 90` | "Até quando vai o prazo de 90 dias?" |
 | Lista de feriados | `python3 scripts/calcular_prazo.py --feriados 2027` | "Quais feriados entram na contagem?" |
 | Atualizar a lista de submódulos | `python3 scripts/gerar_indice_md.py` | (manutenção) |
@@ -140,39 +144,77 @@ Mostra a data de levantamento de cada índice (Procedimentos de Rede, RSTE, MPO 
 python3 scripts/resolver_vigente.py --status
 ```
 
-### 4. Cálculo de PVI/PVRO (`calcular_pv.py`)
+### 4. Parcela Variável (`calcular_pv.py`)
 
-Gera a memória de cálculo: premissas com fonte, fórmula, conta por evento e total do mês. **O script não traz fatores K, faixas nem teto**: preencha com o que está no Módulo 4 da RSTE vigente e indique o item; sem a fonte, ele não calcula. Detalhes em `references/calculos.md`.
+Gera a memória de cálculo: premissas com fonte, fórmula, conta por evento, limites, interpretações adotadas e total do mês. Os parâmetros vêm de `references/parametros_pv_rste.json`, extraído da **Seção 4.3 do Módulo 4 da RSTE, rev02** (REN 1.137/2025, vigente desde 30/10/2025); a memória mostra a revisão usada. Detalhes em `references/calculos.md`.
+
+**Consultar as regras**
 
 ```bash
-# 1. gerar o modelo de entrada e preencher
-python3 scripts/calcular_pv.py --modelo > pv.json
+python3 scripts/calcular_pv.py --regras              # famílias do Anexo I com Ko, Kp e padrão de frequência
+python3 scripts/calcular_pv.py --regras LT-500kV     # tipos de evento com K resolvido, limites, isenções, critérios especiais
+python3 scripts/calcular_pv.py --regras CONVERSORA   # tipos da PVC
+```
 
-# 2. calcular (Markdown ou JSON)
+**PVI e PVRO** (`--rste FAMÍLIA`). Exemplo: LT 500 kV, PB R$ 850.000,00, um desligamento forçado de 390 min e um programado de 480 min em novembro. Resultado: R$ 997.569,44, limitado a R$ 425.000,00 (50% do PB, item 4.5 a), com saldo de R$ 572.569,44 para os meses seguintes.
+
+```bash
+python3 scripts/calcular_pv.py --rste LT-500kV --pb 850000 --mes 2026-11 \
+  --ft "LT 500 kV A – B C1" --fonte-pb "AVC de novembro" \
+  --evento "outros,2026-11-10T08:00,2026-11-10T14:30" \
+  --evento "programado,2026-11-18T07:00,2026-11-18T15:00"
+```
+
+Tipos de evento: `programado`, `outros`, `outros_energizada` (4.2.1), `urgencia` (4.2.2), `atraso_programado` (4.2.3), `religamento_nao_atendido` (4.2.4/4.2.5), `programado_nao_utilizado` (4.2.6), `cancelamento_menos_5_dias` (6.5), `manutencao_20_a_30h` (5.3.3) e `restricao` (PVRO, Eq. 4).
+
+```bash
+# atraso de 40 min na devolução de um programado (Kp × 1,5 nos 30 primeiros, Kp × 5 depois)
+python3 scripts/calcular_pv.py --rste LT-500kV --pb 850000 --mes 2026-11 --evento "atraso_programado,40"
+
+# restrição operativa de 30% da capacidade por 10 h (PVRO)
+python3 scripts/calcular_pv.py --rste TR-acima345kV --pb 400000 --mes 2026-11 --evento "restricao,600,reducao=0.3"
+
+# limites de 12 meses (item 4.5 b e d) com os dados da transmissora
+python3 scripts/calcular_pv.py --rste LT-500kV --pb 850000 --mes 2026-11 --evento "outros,60" \
+  --soma-pb-12m 10200000 --descontos-12m 2500000 --rap-12m 120000000 --descontos-concessao-12m 9000000
+
+# concessão com Ko/Kp próprios no contrato (item 2.1.4)
+python3 scripts/calcular_pv.py --rste LT-500kV --ko 120 --kp 8 --fonte-fatores "Contrato nº …, cláusula …" \
+  --pb 850000 --mes 2026-11 --evento "outros,360"
+```
+
+**PVC** (FT – Conversora, Eq. 5): `reducao=` é P/Pnom; o adicional de 0,025 por minuto entra sozinho.
+
+```bash
+python3 scripts/calcular_pv.py --rste CONVERSORA --pb 1000000 --mes 2026-11 --evento "conv_outras,400,reducao=0.5"
+```
+
+**PVA** (atraso na entrada em operação comercial, item 4.1): 25% do pro rata-dia do PB nos dias 1 a 60, 100% nos dias 61 a 90, 18 parcelas.
+
+```bash
+python3 scripts/calcular_pv.py --pva 75 --pb 600000 --mes 2026-11     # pro rata-dia = PB ÷ dias do mês
+python3 scripts/calcular_pv.py --pva 75 --pb 600000 --pb-dia 20000     # valor diário informado
+```
+
+**JSON** para casos com muitos eventos:
+
+```bash
+python3 scripts/calcular_pv.py --modelo > pv.json   # preencha pagamento_base e os eventos
 python3 scripts/calcular_pv.py pv.json
 python3 scripts/calcular_pv.py pv.json --json
 ```
 
-Formato rápido, sem JSON. Os fatores abaixo são **fictícios**, só para mostrar a sintaxe:
-
-```bash
-python3 scripts/calcular_pv.py --pb 100000 --mes 2026-11 \
-  --fator "outros=5@300,2" --fator "programado=1" \
-  --evento "outros,2026-11-10T08:00,2026-11-10T14:00" \
-  --evento "programado,120" \
-  --evento "outros,600,reducao=0.25" \
-  --teto 0.5 --fonte "EXEMPLO FICTÍCIO"
-```
-
 | Opção | Significado |
 |---|---|
-| `--fator TIPO=K` | um fator para toda a duração do evento |
-| `--fator TIPO=K1@MIN,K2` | K1 nos primeiros MIN minutos, K2 no restante (pode encadear mais faixas) |
-| `--acumulo TIPO=mes` | as faixas se acumulam na soma do mês, e não por evento |
+| `--rste FAMÍLIA` | regras da RSTE para a família do Anexo I (`--regras` lista os códigos) |
 | `--evento TIPO,MINUTOS` ou `--evento TIPO,INICIO,FIM` | evento por duração ou por período (`AAAA-MM-DDTHH:MM`); a parte fora do mês é descontada |
-| `,reducao=F` | fração da capacidade afetada (para restrição operativa) |
-| `--teto FRAÇÃO` | teto da PV do mês como fração do PB |
-| `--fonte "…"` | documento, revisão e item dos parâmetros (obrigatório) |
+| `,reducao=F` | fração da capacidade afetada (PVRO: ROL/ROC; PVC: P/Pnom) |
+| `,grupo=G` | trechos da mesma indisponibilidade: a contagem dos 300 min continua |
+| `--ko`, `--kp`, `--fonte-fatores` | fatores próprios da concessão (item 2.1.4), com a fonte |
+| `--soma-pb-12m`, `--descontos-12m`, `--multiconcessao` | limites 4.5 b) e c) |
+| `--rap-12m`, `--descontos-concessao-12m` | limite 4.5 d) |
+| `--pva DIAS`, `--pb-dia` | PVA (item 4.1) |
+| `--fator`, `--acumulo`, `--teto`, `--fonte` | modo próprio, para outra revisão ou fórmula: fatores e teto informados com a fonte (obrigatória) |
 
 ### 5. Prazos (`calcular_prazo.py`)
 
@@ -223,12 +265,12 @@ python3 scripts/gerar_indice_md.py --check   # só confere se o .md está em dia
 python3 -m unittest discover -s tests -v
 ```
 
-São 50 testes. Conferem:
+São 62 testes. Conferem:
 - o `resolver_vigente.py`: revisão vigente, programada e superada; busca; `--tema`, `--status` e `--vigentes`; datas inválidas; aviso de índice velho;
-- as calculadoras, com fatores fictícios e resultados conferidos à mão: faixas por evento e acumuladas no mês, fator de redução, evento na virada do mês, teto, eventos excluídos, recusa sem fonte, dias úteis com feriados e Páscoa;
+- as calculadoras, com resultados conferidos à mão: fatores do Anexo I da RSTE, tipos especiais (urgência, atraso, devolução antecipada), PVC com adicional, PVA, limites do item 4.5 com saldo deslocado, fatores próprios com fonte, faixas por evento e acumuladas no mês, evento na virada do mês, eventos excluídos, recusa sem fonte, dias úteis com feriados e Páscoa;
 - a consistência dos índices: campos do TSV, lista do `.md` em dia com o TSV, submódulos citados no mapa de temas, exemplo do `SKILL.md`.
 
-**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 14 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos (sem fatores de memória) e vencimento de prazo. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação), não o conteúdo das normas, que deve vir do PDF lido.
+**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 15 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos, PVA e vencimento de prazo. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação) e, nos casos de PV, os itens e valores conferidos na Seção 4.3 do Módulo 4 (rev02).
 
 Com o Claude Code, rode a partir da pasta da skill:
 

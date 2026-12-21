@@ -1,6 +1,7 @@
 """Testes das calculadoras (calcular_pv.py e calcular_prazo.py) e das opções --tema, --status e --vigentes.
 
-Os fatores usados aqui são fictícios, escolhidos só para conferir a aritmética.
+No modo próprio, os fatores são fictícios, escolhidos só para conferir a aritmética; no modo RSTE
+(TestePVRSTE), são os do Anexo I da Seção 4.3 do Módulo 4, rev02, com os resultados conferidos à mão.
 Rodar a partir da raiz do repositório:
     python3 -m unittest discover -s tests -v
 """
@@ -176,6 +177,113 @@ class TestePV(unittest.TestCase):
         self.assertEqual(pv.num(Decimal("2.5")), "2,5")
 
 
+RSTE = ["--rste", "LT-500kV", "--pb", "850000", "--mes", "2026-11"]
+
+
+class TestePVRSTE(unittest.TestCase):
+    """Modo --rste: fatores do Anexo I e regras da Seção 4.3 do Módulo 4 (rev. 2)."""
+    # PB 850.000 em novembro: valor por minuto = 850000 / 43200
+
+    def test_parametros_do_anexo_i(self):
+        p = json.loads((SCRIPTS.parent / "references" / "parametros_pv_rste.json").read_text(encoding="utf-8"))
+        self.assertEqual(p["revisao"], "2")
+        self.assertEqual(p["vigente_desde"], "2025-10-30")
+        f = p["familias"]
+        self.assertEqual((f["LT-500kV"]["ko"], f["LT-500kV"]["kp"]), (150, 10))
+        self.assertEqual((f["TR-trifasico"]["ko"], f["TR-trifasico"]["kp"]), (50, 5))
+        self.assertEqual((f["CSI"]["ko"], f["CSI"]["kp"]), (50, 2.5))
+        self.assertEqual((f["BC"]["ko"], f["BC"]["kp"]), (100, 5))
+        self.assertEqual((f["CRE"]["ko"], f["CRE"]["kp"]), (150, 7.5))
+        for grupo in ("tipos_pvi", "tipos_pvc"):
+            for tipo, t in p[grupo].items():
+                if not tipo.startswith("_"):
+                    self.assertTrue(t["item"] and t["faixas"], tipo)
+
+    def test_caso_do_eval_com_limite_mensal(self):
+        d = pv_json(*RSTE, "--evento", "outros,2026-11-10T08:00,2026-11-10T14:30",
+                    "--evento", "programado,2026-11-18T07:00,2026-11-18T15:00")
+        self.assertEqual([e["minutos_ponderados"] for e in d["eventos"]], ["45900", "4800"])
+        self.assertEqual([e["pv"] for e in d["eventos"]], ["903125.00", "94444.44"])
+        self.assertEqual(d["soma"], "997569.44")
+        self.assertEqual(d["teto"], "425000.00")
+        self.assertEqual(d["pv_mes"], "425000.00")
+        self.assertEqual(d["saldo_deslocado"], "572569.44")
+
+    def test_tipos_especiais(self):
+        casos = {  # tipo, minutos -> minutos equivalentes (Ko 150, Kp 10)
+            ("urgencia", 360): "15600",            # 50 × 300 + 10 × 60 (item 4.2.2)
+            ("atraso_programado", 40): "950",      # 15 × 30 + 50 × 10 (item 4.2.3)
+            ("outros_energizada", 100): "1000",    # Kp (item 4.2.1)
+            ("programado_nao_utilizado", 100): "200",  # 20% de Kp (item 4.2.6)
+            ("manutencao_20_a_30h", 600): "600",   # Kp = 1 (item 5.3.3)
+        }
+        for (tipo, minutos), esperado in casos.items():
+            d = pv_json(*RSTE, "--evento", f"{tipo},{minutos}")
+            self.assertEqual(d["eventos"][0]["minutos_ponderados"], esperado, tipo)
+
+    def test_grupo_continua_as_faixas(self):
+        d = pv_json(*RSTE, "--evento", "outros,200,grupo=A", "--evento", "outros,200,grupo=A")
+        self.assertEqual([e["minutos_ponderados"] for e in d["eventos"]], ["30000", "16000"])  # 150×100 + 10×100
+
+    def test_pvc_com_adicional(self):
+        d = pv_json("--rste", "CONVERSORA", "--pb", "1000000", "--mes", "2026-11",
+                    "--evento", "conv_outras,400,reducao=0.5")
+        self.assertEqual(d["eventos"][0]["minutos_ponderados"], "11510")  # 300×(0,025+37,5) + 100×(0,025+2,5)
+        self.assertEqual(d["pv_mes"], "266435.19")
+
+    def test_limite_doze_meses(self):
+        d = pv_json(*RSTE, "--evento", "outros,60", "--soma-pb-12m", "10200000", "--descontos-12m", "2500000")
+        self.assertEqual(d["pv_mes"], "50000.00")
+        self.assertTrue(d["limite_12_meses_atingido"])
+
+    def test_fatores_proprios_exigem_fonte(self):
+        r = rodar("calcular_pv.py", *RSTE, "--kp", "8", "--evento", "outros,60")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("fonte_fatores", r.stderr)
+        d = pv_json(*RSTE, "--ko", "120", "--kp", "8", "--fonte-fatores", "Contrato fictício", "--evento", "outros,360")
+        self.assertEqual(d["eventos"][0]["minutos_ponderados"], "36480")  # 120×300 + 8×60
+
+    def test_memoria_cita_revisao_e_interpretacao(self):
+        out = rodar("calcular_pv.py", *RSTE, "--evento", "urgencia,10").stdout
+        self.assertIn("REN ANEEL nº 1.137/2025", out)
+        self.assertIn("Anexo I", out)
+        self.assertIn("Interpretações adotadas", out)
+        self.assertIn("Limites b), c) e d)", out)
+
+    def test_familia_desconhecida_e_tipo_invalido(self):
+        self.assertEqual(rodar("calcular_pv.py", "--rste", "LT-999", "--pb", "1", "--mes", "2026-11",
+                               "--evento", "outros,1").returncode, 2)
+        r = rodar("calcular_pv.py", *RSTE, "--evento", "forcado,10")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("tipos disponíveis", r.stderr)
+
+    def test_pva(self):
+        out = rodar("calcular_pv.py", "--pva", "75", "--pb", "850000", "--mes", "2026-11").stdout
+        self.assertIn("PVA total: R$ 850.000,00", out)   # 60 × 25% × 28.333,33 + 15 × 28.333,33
+        self.assertIn("18 parcelas iguais de R$ 47.222,22", out)
+        out = rodar("calcular_pv.py", "--pva", "120", "--pb", "850000", "--pb-dia", "1000").stdout
+        self.assertIn("90 (limite de 90)", out)
+        self.assertIn("PVA total: R$ 45.000,00", out)    # 60 × 250 + 30 × 1000
+
+    def test_regras(self):
+        out = rodar("calcular_pv.py", "--regras").stdout
+        self.assertIn("LT-500kV", out)
+        self.assertIn("2.1.4", out)
+        out = rodar("calcular_pv.py", "--regras", "LT-500kV").stdout
+        self.assertIn("atraso_programado: K = 15 até 30 min; K = 50 acima de 30 min", out)
+        self.assertIn("5.1", out)
+
+    def test_modelo_usa_rste(self):
+        modelo = json.loads(rodar("calcular_pv.py", "--modelo").stdout)
+        modelo["pagamento_base"] = 850000
+        modelo.pop("limites_12_meses")
+        r = rodar("calcular_pv.py", "-", "--json", entrada=json.dumps(modelo))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        d = json.loads(r.stdout)
+        self.assertEqual(d["modo"], "rste")
+        self.assertTrue(d["eventos"][3]["excluido"])
+
+
 class TestePrazo(unittest.TestCase):
     cal = prazo.Calendario()
 
@@ -243,7 +351,7 @@ class TesteResolverNovasOpcoes(unittest.TestCase):
 
     def test_status_lista_todos_os_indices(self):
         out = rodar("resolver_vigente.py", "--status").stdout
-        for nome in ("pr_vigentes.tsv", "aneel-rste.md", "ons-mpo.md", "ons-referencias.md"):
+        for nome in ("pr_vigentes.tsv", "aneel-rste.md", "ons-mpo.md", "ons-referencias.md", "parametros_pv_rste.json"):
             self.assertIn(nome, out)
         self.assertNotIn("não informa a data", out)
 

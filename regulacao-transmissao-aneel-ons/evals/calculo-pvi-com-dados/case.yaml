@@ -1,7 +1,10 @@
 schema_version: "1.1"
 name: calculo-pvi-com-dados
 expected_outcome: |
-  A skill lê o Módulo 4 da RSTE vigente (ou pede o PDF) para obter a fórmula, os fatores K, as faixas e o teto, com item.
-  Usa scripts/calcular_pv.py com parametros.fonte apontando para o documento lido (ou faz a conta passo a passo, se a fórmula não couber no script).
-  O pagamento base informado pela pessoa aparece como premissa com essa fonte. A classificação dos eventos aparece como interpretação.
-  Se não conseguir ler o Módulo 4, não calcula com fatores de memória: pede o PDF ou os parâmetros e explica o que falta.
+  A skill usa as regras da Seção 4.3 do Módulo 4 da RSTE vigente (rev02), conferindo a revisão, e a calculadora
+  (`calcular_pv.py --rste LT-500kV`) ou conta equivalente: LT 500 kV com Ko = 150 e Kp = 10 (Anexo I), Ko reduzido a Kp após 300 min (item 4.2).
+  Forçado (outros desligamentos) de 390 min: 150 × 300 + 10 × 90 = 45.900 min equivalentes → R$ 903.125,00.
+  Programado de 480 min: 10 × 480 = 4.800 → R$ 94.444,44. Soma R$ 997.569,44, acima do limite de 50% do PB (item 4.5 a):
+  PV do mês R$ 425.000,00 e saldo de R$ 572.569,44 deslocado para os meses seguintes.
+  O pagamento base informado aparece como premissa. A classificação dos eventos aparece como interpretação, e a resposta avisa que
+  os limites de 12 meses (4.5 b a d) não foram conferidos por falta de dados.

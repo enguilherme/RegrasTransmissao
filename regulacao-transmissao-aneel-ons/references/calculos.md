@@ -1,91 +1,81 @@
 # Cálculos: Parcela Variável, prazos e indicadores
 
-Leia este arquivo quando a pergunta pedir um número: valor de PVI/PVRO, data de vencimento de um prazo ou valor de um indicador. A conta é a parte fácil; o que dá errado é usar fator, faixa, teto ou regra de contagem que não está no documento vigente. Por isso os scripts **não trazem parâmetros normativos embutidos**: você lê o documento, anota cada parâmetro com o item de onde veio e só então roda a conta.
+Leia este arquivo quando a pergunta pedir um número: valor de PVI, PVRO, PVC ou PVA, data de vencimento de um prazo ou valor de um indicador. A conta é a parte fácil; o que dá errado é usar fator, faixa, limite ou regra de contagem que não está no documento vigente.
 
-## Parcela Variável (PVI e PVRO) — `scripts/calcular_pv.py`
+## Parcela Variável (PVI, PVRO, PVC e PVA) — `scripts/calcular_pv.py`
 
-### 1. Junte as regras no documento vigente
+A calculadora tem dois modos:
 
-Abra o **Módulo 4 da RSTE** vigente (ver `aneel-rste.md`) e anote, com o número do item:
+- **Modo RSTE** (`--rste FAMÍLIA`): usa `parametros_pv_rste.json`, extraído da **Seção 4.3 do Módulo 4, revisão 2** (REN 1.137/2025, vigente desde 30/10/2025) e conferido no PDF. Traz os fatores Ko e Kp do Anexo I, os tipos de evento da Seção 4.3 com seus itens, o adicional de 0,025 da PVC, os limites do item 4.5 e a PVA do item 4.1. Resumo das regras, com os itens, em `rste-parcela-variavel.md`.
+- **Modo próprio** (`--fator` ou `"parametros": {"fonte": …, "fatores": …}`): para concessão licitada com Ko e Kp próprios no edital ou no contrato (item 2.1.4) quando a estrutura dos tipos também for outra, ou para uma revisão do Módulo 4 posterior à 2. Cada parâmetro precisa de fonte; o script recusa calcular sem ela.
 
-- a fórmula da PVI e, se for o caso, da PVRO;
-- os fatores K por tipo de desligamento (programado, outros desligamentos, restrição operativa…), incluindo faixas de duração em que o fator muda e se a faixa vale **por evento** ou **acumulada no mês**;
-- as hipóteses de exclusão e as franquias;
-- os limites ou tetos de desconto, se houver (mensal, anual, em fração do PB ou da RAP);
-- o que conta como pagamento base (PB) e como se trata o evento que atravessa a virada do mês.
+### 1. Confira a revisão
 
-Depois, no **SM 6.7** vigente (`python3 scripts/resolver_vigente.py --tema "parcela variável"`), confira como o ONS apura a duração e classifica os eventos.
+Antes do modo RSTE, confira em `aneel-rste.md` (ou na página da ANEEL, se o índice tiver mais de 60 dias — `resolver_vigente.py --status`) se o Módulo 4 ainda está na **rev02**. Se houver revisão nova, leia a Seção 4.3 nova e use o modo próprio até atualizar o JSON. A memória de cálculo sempre imprime a revisão dos parâmetros usados.
 
-Se não conseguir abrir o Módulo 4, peça o PDF à pessoa. Se ela mesma informar os fatores, registre na fonte "informado pela pessoa, não conferido no documento". Nunca preencha K, faixa ou teto de memória.
-
-### 2. Confira se a fórmula cabe no script
-
-O script calcula:
+### 2. Identifique a família e os tipos de evento
 
 ```
-valor por minuto = PB ÷ (minutos por dia × D)                 D = dias do mês de apuração
-PV do evento     = valor por minuto × fator de redução × Σ (K × minutos na faixa)
-PV do mês        = Σ PV dos eventos não excluídos, limitada ao teto (se houver)
+python3 scripts/calcular_pv.py --regras              # famílias do Anexo I (código, Ko, Kp, padrão de frequência)
+python3 scripts/calcular_pv.py --regras LT-500kV     # tipos de evento com os K já resolvidos, limites, isenções
 ```
 
-O "fator de redução" é a parcela da capacidade afetada (1 = indisponibilidade total). Use-o para a PVRO se o documento calcular a restrição operativa proporcionalmente à redução de capacidade.
+Tipos de evento da PVI/PVRO (o código vai em `--evento TIPO,…`):
 
-Se a fórmula do documento tiver outra estrutura (outro denominador, fator que depende de outra variável, teto anual etc.), **não force o script**: faça a conta passo a passo, em código, seguindo a fórmula transcrita do documento.
+| Tipo | Quando | K | Item |
+|---|---|---|---|
+| `programado` | Desligamento programado | Kp | 4.2 |
+| `outros` | Outros desligamentos | Ko até 300 min, depois Kp | 4.2 |
+| `outros_energizada` | Intervenção programada em instalação energizada que desliga a FT | Kp | 4.2.1 |
+| `urgencia` | Intervenção de urgência (pedido com menos de 24 h, ou 24–48 h sem o ONS conseguir programar) | 50 até 300 min, depois Kp | 4.2.2 |
+| `atraso_programado` | Atraso na devolução do programado, por responsabilidade da transmissora | 1,5 × Kp nos 30 primeiros min, depois 5 × Kp | 4.2.3 |
+| `religamento_nao_atendido` | FT apta não religada após pedido do ONS | como `outros` | 4.2.4 e 4.2.5 |
+| `programado_nao_utilizado` | Parte não usada do período programado (devolução antecipada) | 20% de Kp | 4.2.6 |
+| `cancelamento_menos_5_dias` | Cancelamento com menos de 5 dias de desligamento aprovado | 20% de Kp sobre o período programado | 6.5 |
+| `manutencao_20_a_30h` | Manutenção preventiva cadastrada, período acima de 20 h e até 30 h | 1 | 5.3.3 |
+| `restricao` | Restrição operativa (PVRO, Eq. 4) — use `reducao=` com a fração da capacidade restrita | 1 | 4.3 |
+
+Para FT – Conversora (`--rste CONVERSORA`, PVC, Eq. 5): `conv_programada` (5), `conv_programada_excedente` (7,5), `conv_urgencia` (25 até 300 min, depois 5), `conv_outras` (75 até 300 min, depois 5), `conv_outras_durante_programada` (5), `conv_ppm_excedente` (1). Use `reducao=` com P/Pnom; o adicional de 0,025 por minuto entra sozinho.
+
+Três tipos dependem de interpretação (o item não diz o fator ou só fixa parte dele): `urgencia` após 300 min, `programado_nao_utilizado` e `cancelamento_menos_5_dias`. A memória de cálculo lista as interpretações adotadas; repita-as na resposta como "Interpretação:".
 
 ### 3. Junte os dados do caso
 
 Pergunte o que faltar; não invente:
 
-- **Pagamento base (PB)** mensal da função de transmissão. Ele não está nos quatro acervos (vem do contrato, do AVC/ONS ou da própria transmissora): peça à pessoa e registre a fonte.
-- **Mês de apuração.**
-- **Eventos**: início e fim (ou duração em minutos), tipo e, para restrição, a parcela da capacidade afetada.
-- **Classificação de cada evento** (programado, outros, excluído/franquia): é interpretação. Mostre o critério do documento e marque como "Interpretação:" na resposta.
+- **Pagamento base (PB)** mensal da FT, do mês de início do evento (item 4.2). Não está nos acervos (vem do AVC do ONS, do contrato ou da transmissora): peça e registre a fonte.
+- **Família da FT** no Anexo I (tipo de equipamento, tensão e, para LT, extensão). Se a concessão tiver Ko/Kp próprios no contrato (item 2.1.4), use `--ko`/`--kp` com `--fonte-fatores`.
+- **Eventos**: início e fim (ou minutos), tipo e, para restrição ou conversora, a fração da capacidade afetada. Trechos da mesma indisponibilidade em linhas diferentes recebem o mesmo `grupo=` para a contagem dos 300 minutos continuar.
+- **Isenções** (itens 5.1 a 5.20) e critérios especiais (itens 3.6, 3.7, 6.1 a 6.7): marque o evento como excluído e cite o item (`"excluido": true, "motivo_exclusao": "item 5.1 — solicitado pelo ONS"`). A classificação de cada evento é interpretação.
+- **Limites de 12 meses** (item 4.5 b, c, d), se a pessoa tiver os dados: soma dos PB da FT e PV já descontada nos 12 meses; RAP da concessão e PVI+PVRO já descontadas. Sem eles, o script aplica só o limite a) (50% do PB no mês, com saldo deslocado) e avisa.
 
 ### 4. Rode
 
-Modelo de entrada para preencher:
-
 ```
-python3 scripts/calcular_pv.py --modelo > /tmp/pv.json
-python3 scripts/calcular_pv.py /tmp/pv.json
-```
+python3 scripts/calcular_pv.py --rste LT-500kV --pb 850000 --mes 2026-11 \
+    --evento "outros,2026-11-10T08:00,2026-11-10T14:30" \
+    --evento "programado,2026-11-18T07:00,2026-11-18T15:00"
 
-Formato do JSON (os K, faixas e teto abaixo são marcadores, não valores reais):
-
-```json
-{
-  "funcao_transmissao": "LT 500 kV A – B C1",
-  "mes_apuracao": "2026-11",
-  "pagamento_base": 1250000.00,
-  "fonte_pagamento_base": "informado pela pessoa",
-  "parametros": {
-    "fonte": "RSTE, Módulo 4, rev02, item <n>",
-    "fatores": {
-      "programado": {"faixas": [{"k": "<K>"}], "fonte": "item <n>"},
-      "outros": {"faixas": [{"ate_min": "<N>", "k": "<K1>"}, {"k": "<K2>"}], "acumulo": "evento", "fonte": "item <n>"}
-    },
-    "teto": {"fracao_pb": "<fração>", "fonte": "item <n>"}
-  },
-  "eventos": [
-    {"id": "E1", "tipo": "outros", "inicio": "2026-11-10T08:00", "fim": "2026-11-10T14:00"},
-    {"id": "E2", "tipo": "programado", "duracao_min": 120},
-    {"id": "E3", "tipo": "outros", "duracao_min": 90, "fator_reducao": 0.5},
-    {"id": "E4", "tipo": "programado", "duracao_min": 60, "excluido": true, "motivo_exclusao": "item <n>"}
-  ]
-}
+python3 scripts/calcular_pv.py --modelo > /tmp/pv.json    # JSON para casos maiores; preencha e rode:
+python3 scripts/calcular_pv.py /tmp/pv.json [--json]
 ```
 
-- `faixas`: lista em ordem; cada faixa, menos a última, tem `ate_min` (limite superior em minutos, crescente). A última vale para o resto da duração.
-- `acumulo`: `"evento"` (padrão) aplica as faixas a cada evento separadamente; `"mes"` consome as faixas na soma dos eventos do mês, em ordem cronológica.
-- Eventos com `inicio`/`fim` que atravessam a virada do mês entram só com a parte dentro do mês, e o script avisa.
-- Para uma conta rápida sem JSON: `python3 scripts/calcular_pv.py --pb 1250000 --mes 2026-11 --fator "outros=K1@N,K2" --evento "outros,360" --fonte "RSTE Mód. 4, rev02, item <n>"`.
-- `--json` devolve o resultado em JSON.
+Opções de evento: `TIPO,MINUTOS` ou `TIPO,INICIO,FIM` (AAAA-MM-DDTHH:MM), seguidos de `reducao=F`, `grupo=G` ou `id=X`. Evento que atravessa a virada do mês entra só com a parte dentro do mês, e o script avisa. Limites de 12 meses: `--soma-pb-12m`, `--descontos-12m`, `--multiconcessao`, `--rap-12m`, `--descontos-concessao-12m`.
 
-O script recusa calcular sem `parametros.fonte`.
+**PVA** (atraso na entrada em operação comercial, item 4.1):
+
+```
+python3 scripts/calcular_pv.py --pva 75 --pb 850000 --mes 2026-11    # pro rata-dia = PB ÷ dias do mês
+python3 scripts/calcular_pv.py --pva 75 --pb 850000 --pb-dia 28000   # se o valor diário já for conhecido
+```
+
+Dias 1 a 60 a 25% do valor diário, dias 61 a 90 a 100%, limite de 90 dias, desconto em 18 parcelas. O divisor do "pro rata-dia" não está definido no item: é interpretação; diga isso.
+
+**Modo próprio** (fatores do contrato ou de outra revisão): `--fator "outros=K1@N,K2" --fator "programado=K" [--acumulo outros=mes] [--teto FRAÇÃO] --fonte "documento, revisão, item"`; no JSON, `"parametros": {"fonte": …, "fatores": {"tipo": {"faixas": [{"ate_min": N, "k": K1}, {"k": K2}], "acumulo": "evento", "fonte": "item"}}, "teto": {"fracao_pb": F}}`. As faixas são crescentes e a última não tem `ate_min`; `acumulo: "mes"` consome as faixas na soma do mês, em ordem cronológica.
 
 ### 5. Responda
 
-Use o formato normal da skill e coloque a memória de cálculo gerada pelo script (premissas com fonte, fórmula, eventos e resultado) depois do **Fundamento**. Na seção **Atenção**, diga quais premissas vieram da pessoa e não do documento.
+Use o formato normal da skill e coloque a memória de cálculo (premissas com fonte, fórmula, eventos, resultado, interpretações, avisos) depois do **Fundamento**. Na seção **Atenção**, diga quais premissas vieram da pessoa, quais classificações são interpretação e se os limites de 12 meses ficaram sem conferir. A apuração oficial é do ONS (SM 6.7 e SM 8.3); a conta da skill serve para conferir ou estimar.
 
 ## Prazos — `scripts/calcular_prazo.py`
 

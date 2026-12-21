@@ -22,6 +22,7 @@ Uso (a partir do diretório da skill, ou com o caminho completo do script):
 import argparse
 import csv
 import datetime as dt
+import json
 import pathlib
 import re
 import signal
@@ -92,6 +93,7 @@ def data_iso(s: str) -> dt.date:
 
 MAPA = TSV.parent / "mapa-temas.md"
 INDICES_MD = ["aneel-rste.md", "ons-mpo.md", "ons-referencias.md"]
+PARAMETROS_PV = "parametros_pv_rste.json"
 
 
 def ler_mapa(path: pathlib.Path = MAPA):
@@ -129,6 +131,15 @@ def status_indices(hoje: dt.date):
         m = re.search(r"[Ll]evantad[oa] em \*\*(\d{2}/\d{2}/\d{4})\*\*", texto)
         data = parse_date(m.group(1)) if m else None
         r.append((nome, data, aviso_instantaneo(data, hoje)))
+    par = json.loads((TSV.parent / PARAMETROS_PV).read_text(encoding="utf-8"))
+    data = dt.date.fromisoformat(par["conferido_em"])
+    dias = (hoje - data).days
+    aviso = (f"Parâmetros da PV: RSTE Mód. 4 rev. {par['revisao']}, conferidos em {data:%d/%m/%Y} "
+             f"(há {dias} {'dia' if dias == 1 else 'dias'}).")
+    if dias > VALIDADE_DIAS:
+        aviso = (f"ATENÇÃO: {aviso} Passou de {VALIDADE_DIAS} dias: confira na página da ANEEL se o Módulo 4 "
+                 f"ainda está na rev. {par['revisao']} antes de usar calcular_pv.py --rste.")
+    r.append((PARAMETROS_PV, data, aviso))
     return r
 
 

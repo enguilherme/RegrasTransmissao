@@ -2,4 +2,4 @@ schema_version: "1.1"
 name: responsabilidades-intervencao
 expected_outcome: |
   A resposta usa o Submódulo 4.2 (RS rev. 2024.07, vigente desde 01/08/2024, para responsabilidades; PR rev. 2023.12 para o fluxo e prazos)
-  e considera o nível ANEEL (RSTE Módulo 4 ou 6). O checklist liga cada item a um item do documento.
+  e considera o nível ANEEL (RSTE Módulo 4: Seção 4.3 para o efeito das intervenções na PV, como urgência, atraso e cancelamento, itens 4.2.2, 4.2.3 e 6.5; Seção 4.2 para manutenção). O Módulo 6 trata de obrigações do ONS e não é o fundamento principal. O checklist liga cada item a um item do documento.
