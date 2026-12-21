@@ -1,6 +1,6 @@
 ---
 name: regulacao-transmissao-aneel-ons
-description: Responde perguntas sobre as Regras dos Serviços de Transmissão da ANEEL (RSTE, REN 905/2020), os Procedimentos de Rede do ONS, o Manual de Procedimentos da Operação (MPO) e as Referências/casos de referência do ONS, usando somente a versão vigente e citando documento, revisão, vigência e item; também calcula Parcela Variável (PVI, PVRO, PVC, PVA) com os fatores Ko/Kp e as regras da RSTE vigente, vencimento de prazos em dias úteis ou corridos e indicadores, com memória de cálculo. Use sempre que a pergunta envolver Parcela Variável, PVI/PVRO, Ko/Kp, pagamento base, RAP, indisponibilidade, desligamentos e intervenções, submódulos (SM x.y), indicadores 9.x, requisitos de LT/SE/proteção, Termo de Liberação, instruções de operação (IO), rotinas (RO), MOPs ou a relação transmissora–ONS–ANEEL, mesmo sem citar a norma pelo nome.
+description: Responde perguntas sobre as Regras dos Serviços de Transmissão da ANEEL (RSTE, REN 905/2020), os Procedimentos de Rede do ONS, o Manual de Procedimentos da Operação (MPO) e as Referências/casos de referência do ONS, usando somente a versão vigente e citando documento, revisão, vigência e item; também calcula Parcela Variável (PVI, PVRO, PVC, PVA) com os fatores Ko/Kp e as regras da RSTE vigente, vencimento de prazos em dias úteis ou corridos e indicadores de desempenho (padrão de frequência, disponibilidade, Módulo 9 do ONS: SM 9.1 a 9.7, GIE, VTCD), com memória de cálculo. Use sempre que a pergunta envolver Parcela Variável, PVI/PVRO, Ko/Kp, pagamento base, RAP, indisponibilidade, desligamentos e intervenções, submódulos (SM x.y), indicadores 9.x, requisitos de LT/SE/proteção, Termo de Liberação, instruções de operação (IO), rotinas (RO), MOPs ou a relação transmissora–ONS–ANEEL, mesmo sem citar a norma pelo nome.
 ---
 
 # Regulação da transmissão — ANEEL (RSTE) e ONS (PR, MPO, Referências)
@@ -31,6 +31,13 @@ Scripts em `scripts/`, relativos ao diretório desta skill (rode a partir dele o
 | Ver famílias do Anexo I, tipos de evento, limites e isenções | `python3 scripts/calcular_pv.py --regras [FAMÍLIA]` |
 | Calcular PVI/PVRO/PVC com as regras da RSTE e memória de cálculo | `python3 scripts/calcular_pv.py --rste <FAMÍLIA> --pb <PB> --mes AAAA-MM --evento "<tipo>,<início>,<fim>"` (ou JSON: `--modelo`) |
 | Calcular PVA (atraso na entrada em operação) | `python3 scripts/calcular_pv.py --pva <dias> --pb <PB> --mes AAAA-MM` |
+| Padrão de frequência de outros desligamentos (RSTE 2.1.3) | `python3 scripts/calcular_indicador.py frequencia --rste <FAMÍLIA> --mes AAAA-MM --evento AAAA-MM-DD,<tipo>` |
+| DEI e disponibilidade anual da FT – Conversora | `python3 scripts/calcular_indicador.py conversora --ano AAAA --pnom <MW> --indisponibilidade "<min>@<MW>"` |
+| Indicadores do SM 9.2 (DISPF, TDFFLT, DISPLT, TMR…) | `python3 scripts/calcular_indicador.py sm92 <CÓDIGO> --ano AAAA --elemento "ID:VAR=…,VAR=…"` (lista: `sm92 --lista`) |
+| Indicadores dos SM 9.1, 9.3 a 9.7 (CCAT, RMAL, CIPER, SPAC, SEPERACM, DesvioD, Iapm, ECPA, DRSC, ASST, DFP, Pst, DTHT…) | `python3 scripts/calcular_indicador.py modulo9 <CÓDIGO> --var NOME=valor [--mes AAAA-MM]` (lista: `modulo9 --lista`) |
+| GIE de uma interrupção (SM 9.1, Tabelas 3 a 6) | `python3 scripts/calcular_indicador.py gie --visao SIN --carga % --tempo min --data "AAAA-MM-DD HH:MM" --abrangencia % --populacao %` |
+| Classificar VTCD (SM 9.7, Quadro 1, Tabelas 1 e 2) | `python3 scripts/calcular_indicador.py vtcd --evento ID:<pu>@<duração>` |
+| Outro indicador pela fórmula do documento | `python3 scripts/calcular_indicador.py formula --expr "<fórmula>" --var X=… --fonte "<doc, rev., item>"` |
 | Vencimento de prazo em dias corridos e úteis | `python3 scripts/calcular_prazo.py <AAAA-MM-DD> <dias>` |
 
 ## Fluxo de resposta
@@ -44,7 +51,7 @@ Scripts em `scripts/`, relativos ao diretório desta skill (rode a partir dele o
    - Uma revisão já aprovada mas com vigência futura não é a vigente; mencione-a como "programada" se mudar a resposta.
 
 3. **Leia o texto vigente**, não responda pelo título.
-   - PDFs do ONS (Procedimentos de Rede e MPO) abrem com WebFetch pelos links do índice. Peça ao WebFetch os itens específicos e, para o trecho que fundamenta a resposta, a transcrição literal do item com sua numeração.
+   - PDFs do ONS (Procedimentos de Rede e MPO) abrem com WebFetch pelos links do índice. As fórmulas do Módulo 9 (IN) já estão em `references/indicadores_sm92.json` (9.2) e `references/indicadores_modulo9.json` (9.1, 9.3 a 9.7), com item e equação. Peça ao WebFetch os itens específicos e, para o trecho que fundamenta a resposta, a transcrição literal do item com sua numeração.
    - Um submódulo se divide entre tipos de documento, e a resposta costuma estar espalhada entre eles: **prazos e responsáveis** ficam no **RS** (em geral num quadro de atividades, prazos e periodicidade no fim); **fluxo e regras de apuração** no **PR/OP**; **valores-limite** no **CR/RQ**; **fórmulas** no **IN**. Se o primeiro documento não traz o dado (ex.: o 6.7-PR descreve a contestação mas não tem prazo), abra o outro tipo do mesmo submódulo antes de concluir que "não há prazo".
    - Quando o texto for ambíguo (ex.: "90 dias" sem dizer se úteis ou corridos), diga isso na resposta em vez de presumir.
    - As páginas do ONS montam o conteúdo com JavaScript: para navegar a árvore do MPO ou checar a página Vigentes, use um navegador.
@@ -76,12 +83,13 @@ Exemplo de linha de fundamento:
 
 ## Cálculos
 
-Quando a pergunta pedir um número (valor de PVI, PVRO, PVC ou PVA, data de vencimento de um prazo, valor de indicador), leia `references/calculos.md` antes de calcular. Em resumo:
+Quando a pergunta pedir um número (valor de PVI, PVRO, PVC ou PVA, data de vencimento de um prazo, valor de indicador ou contagem para o padrão de frequência), leia `references/calculos.md` antes de calcular. Em resumo:
 
 - **Parâmetros só do documento vigente.** `calcular_pv.py --rste <FAMÍLIA>` usa os fatores Ko e Kp do Anexo I e as regras da Seção 4.3 do Módulo 4, **rev02** (REN 1.137/2025, vigente desde 30/10/2025), guardados em `references/parametros_pv_rste.json` com o item de cada um. Antes, confira se o Módulo 4 ainda está na rev02 (`resolver_vigente.py --status`). Concessão com Ko/Kp próprios no contrato (item 2.1.4): `--ko`/`--kp` com `--fonte-fatores`. Revisão nova ou fórmula diferente: modo próprio (`--fator … --fonte …`), que recusa calcular sem fonte. Nunca use fator de memória.
 - **Dados do caso vêm da pessoa.** Pagamento base (do mês de início do evento), família da FT, horários e classificação dos eventos: pergunte o que faltar. A classificação de um evento (programado, outros, urgência, isenção) é interpretação; marque-a como tal.
 - **Mostre a memória de cálculo** gerada pelo script (premissas com fonte, fórmula, eventos, limites, interpretações adotadas) depois do Fundamento. Se o caso não couber no script, faça a conta passo a passo em código seguindo a fórmula transcrita.
 - **Limites (item 4.5):** o script aplica sempre o de 50% do PB no mês e desloca o saldo; os de 12 meses só com os dados da pessoa. Se faltarem, diga que não foram conferidos.
+- **Indicadores:** `calcular_indicador.py` calcula o padrão de frequência de outros desligamentos e a DEI/disponibilidade da FT – Conversora com as regras da RSTE, os indicadores do Módulo 9 do ONS — 49 do SM 9.2 e 63 dos SM 9.1, 9.3 a 9.7, mais o GIE e a classificação de VTCD (IN, com item e equação; confira as revisões com `--status`) e qualquer outro a partir da fórmula transcrita do documento vigente, com `--fonte` obrigatória. Nunca use fórmula de indicador de memória.
 - **Prazos:** `calcular_prazo.py` dá o vencimento em dias corridos e em dias úteis (feriados nacionais; estaduais e municipais com `--feriado`). Se o documento não disser qual vale, mostre as duas datas e aponte a ambiguidade.
 
 ## Limites
@@ -92,4 +100,4 @@ Quando a pergunta pedir um número (valor de PVI, PVRO, PVC ou PVA, data de venc
 
 ## Manutenção dos índices
 
-Para atualizar `references/pr_vigentes.tsv`: abra a página Vigentes num navegador, expanda módulos e submódulos e registre, para cada documento, submódulo, tipo, revisão, vigência e nome do arquivo do link "Baixar". Atualize a data na primeira linha do TSV (`# instantaneo: AAAA-MM-DD`) e rode `python3 scripts/gerar_indice_md.py` para regerar a lista de `ons-procedimentos-de-rede.md`. Nos demais arquivos de referência que mudarem, atualize o cabeçalho "Instantâneo levantado em" à mão. Se o Módulo 4 da RSTE mudar de revisão, releia a Seção 4.3 e atualize juntos `parametros_pv_rste.json` (revisão, vigência, `conferido_em`, fatores, tipos, limites) e `rste-parcela-variavel.md`.
+Para atualizar `references/pr_vigentes.tsv`: abra a página Vigentes num navegador, expanda módulos e submódulos e registre, para cada documento, submódulo, tipo, revisão, vigência e nome do arquivo do link "Baixar". Atualize a data na primeira linha do TSV (`# instantaneo: AAAA-MM-DD`) e rode `python3 scripts/gerar_indice_md.py` para regerar a lista de `ons-procedimentos-de-rede.md`. Nos demais arquivos de referência que mudarem, atualize o cabeçalho "Instantâneo levantado em" à mão. Se o Módulo 4 da RSTE mudar de revisão, releia a Seção 4.3 e atualize juntos `parametros_pv_rste.json` (revisão, vigência, `conferido_em`, fatores, tipos, limites) e `rste-parcela-variavel.md`. Se um submódulo do Módulo 9 (IN) mudar de revisão (`--status` avisa), confira as fórmulas e atualize `indicadores_sm92.json` (9.2) ou o bloco do submódulo em `indicadores_modulo9.json`.

@@ -28,6 +28,7 @@ def modulo(nome):
 
 pv = modulo("calcular_pv")
 prazo = modulo("calcular_prazo")
+indicador = modulo("calcular_indicador")
 
 
 def rodar(script, *args, entrada=None):
@@ -284,6 +285,324 @@ class TestePVRSTE(unittest.TestCase):
         self.assertTrue(d["eventos"][3]["excluido"])
 
 
+def ind_json(*args):
+    r = rodar("calcular_indicador.py", *args, "--json")
+    if r.returncode != 0:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+def csv_rows():
+    return modulo("resolver_vigente").load()[0]
+
+
+class TesteIndicadores(unittest.TestCase):
+    def test_padrao_de_frequencia(self):
+        d = ind_json("frequencia", "--rste", "LT-500kV", "--mes", "2027-01",
+                     "--evento", "2025-12-20,outros",            # fora da janela
+                     "--evento", "2026-03-10,outros",            # conta
+                     "--evento", "2026-07-02,urgencia",          # conta (4.2.2 não exclui)
+                     "--evento", "2026-09-15,atraso_programado",  # não conta (4.2.3)
+                     "--evento", "2026-10-01,outros_energizada",  # não conta (4.2.1)
+                     "--evento", "2026-11-05,outros,excluido=item 5.1")
+        self.assertEqual(d["padrao"], 2)
+        self.assertEqual((d["inicio"], d["fim"]), ("2026-01-01", "2026-12-31"))
+        self.assertEqual(d["contados"], 2)
+        self.assertIn("no limite", d["situacao"])
+        self.assertEqual([e["conta"] for e in d["eventos"]], [False, True, True, False, False, False])
+
+    def test_padrao_ultrapassado_e_janela_com_o_mes(self):
+        d = ind_json("frequencia", "--rste", "TR-ate345kV", "--mes", "2027-01", "--incluir-mes",
+                     "--evento", "2026-01-15,outros", "--evento", "2027-01-10,religamento_nao_atendido",
+                     "--evento", "2027-01-20,outros")
+        self.assertEqual((d["inicio"], d["fim"]), ("2026-02-01", "2027-01-31"))
+        self.assertEqual(d["contados"], 1)
+        d = ind_json("frequencia", "--rste", "TR-ate345kV", "--mes", "2027-01",
+                     "--evento", "2026-01-15,outros", "--evento", "2026-06-01,outros")
+        self.assertIn("ULTRAPASSOU", d["situacao"])
+
+    def test_familia_sem_padrao_e_padrao_proprio(self):
+        d = ind_json("frequencia", "--rste", "MG", "--mes", "2027-01", "--evento", "2026-05-01,outros")
+        self.assertIn("não possui", d["situacao"])
+        r = rodar("calcular_indicador.py", "frequencia", "--padrao", "4", "--mes", "2027-01")
+        self.assertEqual(r.returncode, 2)
+        d = ind_json("frequencia", "--padrao", "4", "--fonte", "Contrato fictício", "--mes", "2027-01")
+        self.assertEqual(d["padrao"], 4)
+
+    def test_conversora(self):
+        d = ind_json("conversora", "--ano", "2026", "--pnom", "3150",
+                     "--indisponibilidade", "E1=120@3150+60@1575", "--indisponibilidade", "E2=600@787.5")
+        self.assertEqual([x["dei"] for x in d["indisponibilidades"]], ["150", "150"])  # 120 + 30; 150
+        self.assertEqual(d["minutos"], "525600")
+        self.assertEqual(d["disp"], "99.942922")  # 100 × (1 − 300 / 525600)
+        d = ind_json("conversora", "--ano", "2028", "--pnom", "100", "--indisponibilidade", "1440@100")
+        self.assertEqual(d["dias"], 366)
+        r = rodar("calcular_indicador.py", "conversora", "--pnom", "100", "--indisponibilidade", "10@200")
+        self.assertEqual(r.returncode, 2)
+
+    def test_formula(self):
+        d = ind_json("formula", "--expr", "100 * (1 - sum(HI) / HP)", "--var", "HI=12.5;3.25",
+                     "--var", "HP=8760", "--fonte", "EXEMPLO FICTÍCIO")
+        self.assertEqual(d["resultado"], "99.820205")
+        d = ind_json("formula", "--expr", "max(X) - min(X) + len(X) + abs(-2) ** 2", "--var", "X=1;5;3",
+                     "--fonte", "EXEMPLO FICTÍCIO")
+        self.assertEqual(d["resultado"], "11")
+
+    def test_formula_recusa(self):
+        casos = [
+            (["--expr", "A"], "--fonte"),
+            (["--expr", "A", "--var", "A=1", "--fonte", "item …"], "--fonte"),
+            (["--expr", "__import__('os').getcwd()", "--fonte", "X"], "não permitido"),
+            (["--expr", "A.real", "--var", "A=1", "--fonte", "X"], "não permitido"),
+            (["--expr", "A / B", "--var", "A=1", "--var", "B=0", "--fonte", "X"], "divisão por zero"),
+            (["--expr", "A + B", "--var", "A=1", "--fonte", "X"], "sem valor"),
+            (["--expr", "X * 2", "--var", "X=1;2", "--fonte", "X"], "sum()"),
+            (["--expr", "2 ** 1000", "--fonte", "X"], "expoente"),
+        ]
+        for args, trecho in casos:
+            r = rodar("calcular_indicador.py", "formula", *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn(trecho, r.stderr, args)
+
+    def test_sm92_definicoes(self):
+        q = json.loads((SCRIPTS.parent / "references" / "indicadores_sm92.json").read_text(encoding="utf-8"))
+        self.assertEqual((q["tipo"], q["revisao"], q["vigente_desde"]), ("IN", "2020.12", "2021-01-01"))
+        rev_indice = [r["rev"] for r in csv_rows() if r["sub"] == "9.2" and r["tipo"] == "IN"]
+        self.assertIn(q["revisao"], rev_indice)
+        i = q["indicadores"]
+        self.assertEqual((i["TDFFLT"]["item"], i["TDFFLT"]["equacao"], i["TDFFLT"]["forma"]), ("2.6.2.1", "Eq. 6", "taxa_ext"))
+        self.assertEqual((i["DISPLT"]["item"], i["DISPLT"]["forma"]), ("3.3.2.1", "razao_ext"))
+        self.assertEqual(i["TMRLT"]["equacao"], "Eq. 25")
+        for cod, d in i.items():
+            self.assertIn(d["forma"], q["formas"], cod)
+            self.assertIn(d["numerador"], d["variaveis"], cod)
+            self.assertIn(d["denominador"], d["variaveis"], cod)
+
+    def test_sm92_tdfflt(self):
+        d = ind_json("sm92", "TDFFLT", "--ano", "2026",
+                     "--elemento", "C1:NDF=2,HD=8700,ext=180", "--elemento", "C2:NDF=1,HD=8650,ext=95")
+        self.assertEqual(d["soma_den"], "23877.5")       # 1,8 × 8700 + 0,95 × 8650
+        self.assertEqual(d["resultado"], "1.100618")     # 3 ÷ 23877,5 × 8760
+        self.assertIn("item 2.6.2.1 (Eq. 6)", d["fonte"])
+
+    def test_sm92_ponderacoes_e_ano_bissexto(self):
+        d = ind_json("sm92", "DISPCS", "--ano", "2026",
+                     "--elemento", "CS1:HD=8000,P=100", "--elemento", "CS2:HD=8760,P=300")
+        self.assertEqual(d["resultado"], "97.83105")     # (100×8000 + 300×8760) ÷ (400 × 8760) × 100
+        d = ind_json("sm92", "DISPLT", "--ano", "2028", "--elemento", "C1:HD=8700,ext=200",
+                     "--elemento", "C2:HD=8784,HP=8784,ext=100")
+        self.assertEqual(d["resultado"], "99.362477")    # HP padrão de 8.784 h em 2028
+        d = ind_json("sm92", "TDFTR", "--ano", "2028", "--elemento", "NDF=1,HX=4392")
+        self.assertEqual(d["fator"], "8784")
+        self.assertEqual(d["resultado"], "2")
+        d = ind_json("sm92", "TMRTR", "--elemento", "T1:HIR=30,NDF=2", "--elemento", "T2:HIR=10,NDF=2")
+        self.assertEqual(d["resultado"], "10")
+
+    def test_sm92_erros(self):
+        casos = [
+            (["XYZ", "--elemento", "HD=1"], "desconhecido"),
+            (["DISPF", "--elemento", "F1:HD=10"], "faltam HP"),
+            (["DISPF", "--elemento", "F1:HD=10,HP=20,XX=1"], "não usada"),
+            (["DISPF", "--elemento", "F1:HD=-1,HP=20"], "negativo"),
+            (["DMDFF", "--elemento", "F1:HDF=3,NDF=0"], "soma zero"),
+            (["DISPF"], "--elemento"),
+        ]
+        for args, trecho in casos:
+            r = rodar("calcular_indicador.py", "sm92", *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn(trecho, r.stderr, args)
+        self.assertIn("TDFFLT", rodar("calcular_indicador.py", "sm92", "--lista").stdout)
+
+    def test_memoria_cita_itens(self):
+        out = rodar("calcular_indicador.py", "frequencia", "--rste", "LT-230kV", "--mes", "2027-01",
+                    "--evento", "2026-02-01,urgencia").stdout
+        self.assertIn("item 2.1.3", out)
+        self.assertIn("Anexo I: Linha de Transmissão > 50 km – 230 kV", out)
+        self.assertIn("Interpretações adotadas", out)
+        out = rodar("calcular_indicador.py", "conversora", "--pnom", "100", "--indisponibilidade", "60@50").stdout
+        self.assertIn("item 3.4.1 (Eq. 1)", out)
+        self.assertNotIn("DISPa =", out)
+
+
+def m9(*args):
+    return ind_json("modulo9", *args)
+
+
+def serie(valor, n):
+    return ";".join([valor] * n)
+
+
+class TesteModulo9(unittest.TestCase):
+    """Indicadores dos Submódulos 9.1 e 9.3 a 9.7 (IN), com resultados conferidos à mão."""
+
+    def test_revisoes_batem_com_o_indice(self):
+        q = json.loads((SCRIPTS.parent / "references" / "indicadores_modulo9.json").read_text(encoding="utf-8"))
+        rv = modulo("resolver_vigente")
+        rows, hoje = csv_rows(), dt.date(2026, 12, 21)
+        for sub, info in q["submodulos"].items():
+            self.assertEqual(rv.revisao_vigente(rows, sub, info["tipo"], hoje), info["revisao"], sub)
+        for cod, d in q["indicadores"].items():
+            self.assertIn(d["sub"], q["submodulos"], cod)
+            self.assertTrue(set(d.get("listas", [])) <= set(d["variaveis"]), cod)
+            self.assertTrue(set(d.get("padroes", {})) <= set(d["variaveis"]), cod)
+
+    def test_9_1(self):
+        self.assertEqual(m9("RMAL", "--var", "NsccMAL=46", "--var", "NtMAL=50")["resultado"], "92")
+        self.assertEqual(m9("CCAT", "--var", "TOTALTF=400", "--var", "SOBRETF=6")["resultado"], "98.5")
+        d = m9("DTRP", "--mes", "2026-02", "--var", "Nm=95")        # 1 − 95/40.320
+        self.assertEqual(d["valores"]["Minutos_mes"], "40320")
+        self.assertEqual(d["resultado"], "99.764385")
+        self.assertEqual(m9("ATLS", "--var", "A=36", "--var", "B=720")["resultado"], "95")
+        self.assertEqual(m9("FREQ", "--var", "Pint=500;250", "--var", "Pmax=10000")["resultado"], "0.075")
+        self.assertEqual(m9("DREQ", "--var", "Pint=500;250", "--var", "Tint=30;60",
+                            "--var", "Pmax=10000")["resultado"], "3")
+        self.assertEqual(m9("ENS", "--var", "Pint=500;250", "--var", "Tint=0.5;1",
+                            "--var", "ET=7200000")["resultado"], "0.006944")
+        self.assertEqual(m9("COSEP", "--var", "NEQUIP_SEP=12", "--var", "NEQUIP=480")["resultado"], "2.5")
+
+    def test_faixas_ciper_e_sm(self):
+        d = m9("CIPER", "--var", "MWCI=150;900;40", "--var", "PS=1000;1500;200")
+        self.assertEqual(d["resultado"], ["15", "60", "20"])
+        self.assertEqual([x["quantidade"] for x in d["faixas"]["itens"]], [1, 1, 0, 1, 0])
+        self.assertTrue(d["faixas"]["valor_no_limite"])
+        d = m9("SM", "--var", "MWCI=150;3000", "--var", "TMI=30;45", "--var", "DMAX=10000;20000")
+        self.assertEqual(d["resultado"], ["0.45", "6.75"])
+        self.assertEqual([x["quantidade"] for x in d["faixas"]["itens"]], [1, 1, 0, 0, 0])
+
+    def test_9_3(self):
+        self.assertEqual(m9("SPAC", "--var", "AC=95", "--var", "AI=3", "--var", "RA=2")["resultado"], "95")
+        self.assertEqual(m9("ERARS", "--var", "RS=18", "--var", "RI=1", "--var", "FR=1")["resultado"], "90")
+        self.assertEqual(m9("RPAA", "--var", "AA=3", "--var", "NRP=120")["resultado"], "0.025")
+        self.assertEqual(m9("SEPERACD", "--var", "HC=21")["resultado"], "0.875")
+        d = m9("SEPERACM", "--mes", "2026-04", "--estagio", "1",
+               "--var", "SEPERACD=" + serie("1", 27) + ";0.5;0.5;0.5")
+        self.assertEqual(d["resultado"], "0.95")
+        self.assertTrue(d["patamar"]["atende"])
+        d = m9("SEPERACM", "--mes", "2026-04", "--estagio", "4",
+               "--var", "SEPERACD=" + serie("0.8", 30))
+        self.assertFalse(d["patamar"]["atende"])            # 0,80 < 0,85
+
+    def test_9_4_e_9_5(self):
+        d = m9("DesvioD", "--var", "V=" + serie("100", 24), "--var", "P=" + serie("98", 12) + ";" + serie("103", 12))
+        self.assertEqual(d["resultado"], "2.5")
+        self.assertEqual(m9("DESVIOM", "--var", "V=95", "--var", "P=100")["resultado"], "-5")
+        self.assertEqual(m9("Iapm", "--var", "MEM=8;9;10", "--var", "MAM=10;10;12",
+                            "--var", "MCM=0;1;2")["resultado"], "93.333333")
+        self.assertEqual(m9("Idtp", "--var", "HU=10;5", "--var", "HDP=8;4")["resultado"], "25")
+        self.assertEqual(m9("Isna", "--var", "MSPA=40", "--var", "MPAO=34")["resultado"], "15")
+        self.assertEqual(m9("ECPA", "--var", "NPR_Concluidas=45", "--var", "NPR_Programadas=40",
+                            "--var", "NPR_Atrasadas=8", "--var", "NPR_Antecipadas=2")["resultado"], "90")
+
+    def test_9_6(self):
+        d = m9("DRSC", "--mes", "2026-04", "--var", "NPRS=200", "--var", "TI=600;1200")
+        self.assertEqual(d["valores"]["T"], "43200")
+        self.assertEqual(d["resultado"], "99.979167")
+        self.assertEqual(m9("DRST", "--var", "TI=262.8;262.8", "--var", "TT=525600")["resultado"], "99.9")
+        d = m9("ASST", "--var", "Perda_ASST=90;30", "--var", "DIAS=365")
+        self.assertEqual((d["resultado"], d["casas"]), ("99.977169", 2))
+        self.assertEqual(m9("FPTELEASST", "--var", "NPerda_TELEASST=" + serie("1", 6) + ";" + serie("2", 6))["resultado"],
+                         "1.5")
+
+    def test_9_7(self):
+        self.assertEqual(m9("DFP", "--var", "n=12", "--var", "X=3")["resultado"], "99.164927")
+        self.assertEqual(m9("DFP", "--var", "n=144")["resultado"], "90")             # X = 0 por padrão
+        self.assertEqual(m9("Pst", "--var", "P0_1=2", "--var", "P1=1.5", "--var", "P3=1.2", "--var", "P10=0.9",
+                            "--var", "P50=0.5")["resultado"], "0.715814")
+        self.assertEqual(m9("Plt", "--var", "Pst=" + serie("0.8", 12))["resultado"], "0.8")
+        self.assertEqual(m9("DTHT", "--var", "DTHI=3;4")["resultado"], "5")
+        self.assertEqual(m9("DTHI", "--var", "Vh=2;1", "--var", "V1=100")["resultado"], ["2", "1"])
+        self.assertEqual(m9("KS95%", "--var", "KD95=1.1;1.3;0.9;1.2;1.0;1.25;1.15")["resultado"], "1.3")
+
+    def test_delega_9_2_ao_sm92(self):
+        d = m9("TDFFLT", "--ano", "2026", "--elemento", "C1:NDF=2,HD=8700,ext=180", "--elemento", "C2:NDF=1,HD=8650,ext=95")
+        self.assertEqual(d["resultado"], "1.100618")
+        self.assertIn("Submódulo 9.2", d["fonte"])
+
+    def test_erros(self):
+        casos = [
+            (["XYZ"], "desconhecido"),
+            (["RMAL", "--var", "NsccMAL=6"], "faltam NtMAL"),
+            (["RMAL", "--var", "NsccMAL=60", "--var", "NtMAL=50"], "incoerentes"),
+            (["RMAL", "--var", "NsccMAL=6", "--var", "NtMAL=50", "--var", "XX=1"], "não usada"),
+            (["RMAL", "--var", "NsccMAL=-1", "--var", "NtMAL=50"], "negativo"),
+            (["RMAL", "--var", "NsccMAL=1;2", "--var", "NtMAL=50"], "um valor só"),
+            (["DRSC", "--var", "NPRS=2", "--var", "TI=1"], "--mes"),
+            (["DesvioD", "--var", "V=1;2", "--var", "P=1;2"], "len(V) == 24"),
+            (["DREQ", "--var", "Pint=1;2", "--var", "Tint=1", "--var", "Pmax=10"], "tamanhos diferentes"),
+            (["SPAC", "--var", "AC=0", "--var", "AI=0", "--var", "RA=0"], "divisão por zero"),
+            (["SEPERACM", "--mes", "2026-04", "--estagio", "9", "--var", "SEPERACD=" + serie("1", 30)], "--estagio"),
+            (["TDFFLT", "--var", "NDF=1"], "--elemento"),
+        ]
+        for args, trecho in casos:
+            r = rodar("calcular_indicador.py", "modulo9", *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn(trecho, r.stderr, args)
+        out = rodar("calcular_indicador.py", "modulo9", "--lista").stdout
+        for trecho in ("CCAT", "SEPERACM", "DESVIOD", "ECPA", "FPTELEASST", "DTHTS95", "sm92 --lista", "GIE"):
+            self.assertIn(trecho, out)
+
+    def test_formula_continua_sem_listas(self):
+        r = rodar("calcular_indicador.py", "formula", "--expr", "abs(X)", "--var", "X=1;2", "--fonte", "ONS, teste, item 1")
+        self.assertEqual(r.returncode, 2)
+
+
+def gie(*args):
+    return ind_json("gie", *args)
+
+
+class TesteGIE(unittest.TestCase):
+    """Tabelas 3 a 6 do SM 9.1 (item 2.14)."""
+
+    def test_visao_sin(self):
+        d = gie("--visao", "SIN", "--carga", "25", "--tempo", "75", "--data", "2026-03-10 19:30",
+                "--abrangencia", "30", "--populacao", "22")
+        self.assertEqual([f[2] for f in d["fatores"]], ["1", "1", "2", "1", "1"])
+        self.assertEqual((d["gie"], d["classe"]), ("6", "Perturbação de grande porte"))
+
+    def test_visao_estado_com_capital(self):
+        d = gie("--visao", "estado", "--carga", "85", "--tempo", "300", "--data", "2026-03-14 23:10",
+                "--abrangencia", "20", "--capital", "60", "--populacao", "90")
+        self.assertEqual([f[2] for f in d["fatores"]], ["2", "2", "1", "1.25", "2"])
+        self.assertEqual((d["gie"], d["classe"]), ("8.25", "Distúrbio grave"))
+
+    def test_limites_e_feriado(self):
+        # limites superiores entram na faixa: 5% → 0,25; 15 min → 0,25; feriado às 08:00 → 0,50
+        d = gie("--visao", "SIN", "--carga", "5", "--tempo", "15", "--data", "2026-12-25 08:00", "--feriado",
+                "--abrangencia", "5", "--populacao", "5")
+        self.assertEqual([f[2] for f in d["fatores"]], ["0.25", "0.25", "0.5", "0.25", "0.25"])
+        self.assertEqual(d["classe"], "Perturbação de efeito restrito")
+        d = gie("--visao", "SIN", "--carga", "90", "--tempo", "250", "--data", "2026-03-11 18:00",
+                "--abrangencia", "75", "--duas-macro", "--populacao", "85")
+        self.assertEqual((d["gie"], d["classe"]), ("10", "Blecaute extremamente grave"))
+
+    def test_erros(self):
+        for args, trecho in [(["--visao", "XX"], "--visao"), (["--visao", "SIN", "--carga", "120"], "entre 0 e 100"),
+                             (["--visao", "estado", "--carga", "1", "--abrangencia", "1", "--populacao", "1",
+                               "--duas-macro"], "visão SIN")]:
+            r = rodar("calcular_indicador.py", "gie", "--tempo", "10", "--data", "2026-01-05 10:00", *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn(trecho, r.stderr, args)
+
+
+class TesteVTCD(unittest.TestCase):
+    def test_classificacao(self):
+        d = ind_json("vtcd", "--evento", "B1:0.62@150ms", "--evento", "B2:1.2@2s", "--evento", "B3:0.05@40s",
+                     "--evento", "B4:0.95@1s", "--evento", "B5:0.88@5ms", "--evento", "B6:0.1@300ms",
+                     "--evento", "B7:1.5@2min")
+        tipos = [e["tipo"] for e in d["eventos"]]
+        self.assertEqual(tipos, ["AMT", "EMT", "ITT", None, None, "AMT", None])
+        self.assertEqual(d["tabelas"]["afundamento"]["(0,60 - 0,70]"]["16,67 ms - 300 ms"], 1)
+        self.assertEqual(d["tabelas"]["afundamento"]["[0,10 - 0,20]"]["16,67 ms - 300 ms"], 1)   # 300 ms entra
+        self.assertEqual(d["tabelas"]["afundamento"]["< 0,10"]["3 s - 1 min"], 1)
+        self.assertEqual(d["tabelas"]["elevacao"]["[1,10 - 1,40]"]["1 s - 3 s"], 1)
+        self.assertIn("1 minuto", d["eventos"][6]["motivo"])
+
+    def test_erros(self):
+        r = rodar("calcular_indicador.py", "vtcd", "--evento", "0.5")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("AMPLITUDE_PU@DURAÇÃO", r.stderr)
+
+
 class TestePrazo(unittest.TestCase):
     cal = prazo.Calendario()
 
@@ -351,7 +670,8 @@ class TesteResolverNovasOpcoes(unittest.TestCase):
 
     def test_status_lista_todos_os_indices(self):
         out = rodar("resolver_vigente.py", "--status").stdout
-        for nome in ("pr_vigentes.tsv", "aneel-rste.md", "ons-mpo.md", "ons-referencias.md", "parametros_pv_rste.json"):
+        for nome in ("pr_vigentes.tsv", "aneel-rste.md", "ons-mpo.md", "ons-referencias.md", "parametros_pv_rste.json",
+                     "indicadores_sm92.json", "indicadores_modulo9.json"):
             self.assertIn(nome, out)
         self.assertNotIn("não informa a data", out)
 

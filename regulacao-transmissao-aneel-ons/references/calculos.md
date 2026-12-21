@@ -93,6 +93,123 @@ python3 scripts/calcular_prazo.py --feriados 2027            # feriados nacionai
 - Se o documento não disser se os dias são úteis ou corridos, mostre as duas datas e aponte a ambiguidade.
 - O marco inicial (ciência, publicação, fim do mês de apuração…) vem do documento. Se ele não for claro, diga qual data você adotou como premissa.
 
-## Indicadores (SM 9.x e outros)
+## Indicadores — `scripts/calcular_indicador.py`
 
-Não há script, porque cada indicador tem fórmula própria. Transcreva a fórmula do documento IN vigente com o item, liste as variáveis e de onde vem cada valor, e faça a conta em código (Python inline) ou passo a passo, mostrando as unidades. Se faltar dado de entrada, pergunte ou declare a premissa.
+Quatro subcomandos, todos com memória de cálculo (premissas com fonte, conta, resultado) e `--json`.
+
+### Padrão de frequência de outros desligamentos (RSTE)
+
+Item 2.1.3 e Anexo I da Seção 4.3 do Módulo 4: quando o número de outros desligamentos de uma FT, nos 12 meses anteriores ao mês de apuração, **ultrapassa** o padrão da família, o ONS informa a ANEEL para fiscalização. O padrão não gera desconto por si só.
+
+```
+python3 scripts/calcular_indicador.py frequencia --rste LT-500kV --mes 2027-01 \
+    --evento 2026-03-10,outros --evento 2026-07-02,urgencia --evento 2026-09-15,atraso_programado
+```
+
+- Tipos de evento iguais aos da calculadora de PV. Contam: `outros` e `urgencia`. Não contam: `outros_energizada` (4.2.1), `atraso_programado` (4.2.3), `religamento_nao_atendido` (4.2.4 e 4.2.5). Desligamento programado, restrição e demais tipos não são outros desligamentos.
+- Evento isento de PVI (item 5) pode ser marcado com `,excluido=item 5.x — motivo`; a memória registra que tirá-lo da contagem é interpretação.
+- Janela: os 12 meses civis anteriores ao mês de apuração; `--incluir-mes` usa a janela móvel que termina no próprio mês. A escolha é interpretação e aparece na memória.
+- Famílias sem padrão no Anexo I (Módulo Geral, cabo isolado): o script informa que não há padrão. Padrão próprio da concessão: `--padrao N --fonte "contrato…"`.
+
+### FT – Conversora: DEI e disponibilidade anual (RSTE)
+
+DEI (item 3.4.1, Eq. 1) = Σ dj × Pj ÷ Pnom; DISPa (item 3.5, Eq. 2) = 100 × [1 − Σ DEI ÷ (24 × 60 × D)], D = dias do ano.
+
+```
+python3 scripts/calcular_indicador.py conversora --ano 2026 --pnom 3150 \
+    --indisponibilidade "E1=120@3150+60@1575" --indisponibilidade "E2=600@787.5"
+```
+
+Cada `--indisponibilidade` lista os trechos `MINUTOS@MW` (capacidade reduzida no trecho). Indisponibilidades simultâneas: informe só a redução incremental de cada uma (item 3.4.2). Sem `--ano`, calcula só as DEI.
+
+### Indicadores do Submódulo 9.2 do ONS — `sm92`
+
+As fórmulas do **Submódulo 9.2, tipo IN, rev. 2020.12** (vigente desde 01/01/2021) estão em `indicadores_sm92.json`, conferidas no PDF, com item e número da equação. São 49 indicadores:
+
+- **Operação (funções transmissão e geração, sem expurgos — item 1.1.1):** DISPF (Eq. 1), DMDFF (2), FDFF (3), INDISPPF (4), INDISPFF (5), TDFFLT (6), TDFF (7).
+- **Manutenção (equipamentos e LT):** DISP de GT/GH/CS/CE (12, ponderado pela potência), DISPTR/DISPRT (13), DISPLT (14, ponderado pela extensão), INDISPMP (15 a 17), INDISPMF (18 a 20), TDF (21), TDFLT (22), TFM (23), TFMLT (24), TMR (25), por tipo de equipamento.
+
+```
+python3 scripts/calcular_indicador.py sm92 --lista                   # códigos, equações, itens e variáveis
+python3 scripts/calcular_indicador.py sm92 TDFFLT --ano 2026 \
+    --elemento "C1:NDF=2,HD=8700,ext=180" --elemento "C2:NDF=1,HD=8650,ext=95"
+python3 scripts/calcular_indicador.py sm92 DISPLT --ano 2026 --elemento "C1:HD=8700,ext=200"
+```
+
+- Cada `--elemento` é uma função, um equipamento ou um circuito, com as variáveis da fórmula (`--lista` mostra quais). Vários elementos formam a agregação (somas no numerador e no denominador, como nas equações).
+- O significado de cada símbolo muda entre indicadores: no TDFFLT, `HD` são horas **de serviço**; no TDFLT e no DISPLT, horas **disponíveis**. A memória de cálculo mostra a definição usada.
+- `--ano` escolhe 8.760 ou 8.784 h (item 2.1.2.2) e, se `HP` faltar, adota o ano inteiro — para equipamento que entrou em operação no período, informe `HP` desde a entrada (item 2.1.2.3).
+- Nas Eq. 21 a 24 o documento diz "8.748 para anos bissextos"; o script usa 8.784, como o item 2.1.2.2, e registra isso como interpretação.
+- As faixas normal, alerta e insatisfatória (item 3.15) não estão no documento: o ONS as fixa provisoriamente.
+- Antes de usar, `resolver_vigente.py --status` confere se o 9.2-IN do índice ainda é a rev. 2020.12.
+
+### Indicadores dos Submódulos 9.1, 9.3 a 9.7 do ONS — `modulo9`
+
+As fórmulas estão em `indicadores_modulo9.json`, conferidas nos PDFs, com item e número da equação, por submódulo:
+
+| Submódulo (IN) | Revisão (vigência) | Indicadores |
+|---|---|---|
+| 9.1 Confiabilidade da Rede Básica | 2026.04 (01/05/2026) | CCAT (Eq. 1), CCAL (2), DTRP (3), RMAL (4), RMCS (5), RRB (6), RRBCS (7), ATLS (8), CIPER (9, com faixas da Tabela 1), SM (10, faixas da Tabela 2), FREQ (11), DREQ (12), ENS (13), COSEP (15); GIE (14) no subcomando `gie` |
+| 9.3 Sistemas de proteção | 2020.12 (01/01/2021) | SPAC, SPAI, SPRA, SPAA (1 a 4); RPAC, RPAI, RPRA, RPAA (5 a 8); SEPAC, SEPAI, SEPRA, SEPAA (9 a 12); SEPERACD (13), SEPERACM (14, com patamar do item 4.6.6.1); ERAAC, ERAAI, ERARA, ERARS, ERARI, ERAFR (15 a 20) |
+| 9.4 Programações | 2020.12 (01/01/2021) | DesvioD (1), DesvioM (2), Iapm (3), Icanc (4), Imurg (5), Imemr (6), Idtp (7), Isna (8), Ica (9), Ico (10), Iiurg (11), Iiemr (12), Ina (13) |
+| 9.5 Providências | 2021.06 (02/07/2021) | ECPA (1), PCPA (2) |
+| 9.6 Supervisão, controle e telecom | 2026.04 (01/05/2026) | DRSCi (1 e 2), QRSCi (3 e 4), DRST (5), ASST (6), TELEASST (7), FPTELEASST (8) |
+| 9.7 Qualidade de energia | 2026.04 (01/05/2026) | DFP (1), Pst (3), Plt (4), K (5), KS95% (5.2.2.2), DTHI (6), DTHT (7), DTHTS95% (5.3.2.4); VTCD no subcomando `vtcd` |
+
+```
+python3 scripts/calcular_indicador.py modulo9 --lista
+python3 scripts/calcular_indicador.py modulo9 RMAL --var NsccMAL=46 --var NtMAL=50
+python3 scripts/calcular_indicador.py modulo9 DTRP --mes 2026-02 --var Nm=95
+python3 scripts/calcular_indicador.py modulo9 CIPER --var "MWCI=150;900" --var "PS=1000;1500"
+python3 scripts/calcular_indicador.py modulo9 SEPERACM --mes 2026-04 --estagio 4 --var "SEPERACD=1;1;…;0.5"
+python3 scripts/calcular_indicador.py modulo9 DRSC --mes 2026-04 --var NPRS=200 --var "TI=600;1200"
+```
+
+- Cada `--var NOME=valor` é uma variável da fórmula; nas que valem por evento, hora, mês ou recurso, use `;` entre os valores (`--lista` mostra as variáveis). As contas com listas são feitas posição a posição.
+- `--mes` preenche os minutos do mês (DTRP, DRSCi, QRSCi) e os dias do mês (SEPERACM) quando não informados; no DFP, `X` (minutos com distúrbio) vale 0 se omitido.
+- O script recusa dados incoerentes (ex.: mais perturbações sem corte que o total, DesvioD sem 24 horas, Plt sem 12 valores de Pst, SEPERACM sem um valor por dia do mês).
+- Os critérios de apuração do documento (violações com menos de 10 minutos, distúrbios, banda morta, expurgos do Submódulo 2.12) entram antes, nos dados; a memória de cálculo os lista.
+- PstD95%, PltS95%, KS95% e DTHTS95% partem de valores diários do medidor (percentil de 95%); o script só toma o maior dos 7 dias.
+- Códigos do 9.2 também funcionam em `modulo9`, com `--elemento`, como no `sm92`.
+
+### GIE — `gie` (SM 9.1, item 2.14)
+
+Soma as pontuações dos 5 fatores pelas Tabelas 3 (visão SIN) ou 5 (visão Estado) e classifica pelas Tabelas 4 ou 6:
+
+```
+python3 scripts/calcular_indicador.py gie --visao SIN --carga 25 --tempo 75 \
+    --data "2026-03-10 19:30" --abrangencia 30 --populacao 22
+```
+
+- Percentuais da macro-região (SIN) ou do estado; `--tempo` é o tempo médio de interrupção em minutos; `--data` é o início, que define dia útil, sábado ou domingo (`--feriado` para feriado) e a faixa do horário.
+- Com `--capital` ou `--polo`, pontua-se o maior entre a área atingida e o critério de capital/polo (2.14.3.4). `--duas-macro` dá 2,00 quando a abrangência passa de 70% das duas macro-regiões.
+- Interpretações registradas na memória: limite superior de cada faixa entra nela; horários como [início, fim); na Tabela 3, "até 50% da capital" lido como < 50%.
+- Interrupção em duas macro-regiões: rode para as duas e adote a classificação mais severa (2.14.3.2 b).
+
+### VTCD — `vtcd` (SM 9.7, item 4)
+
+Classifica cada evento (amplitude em pu, duração em ms, s ou min) pelo Quadro 1 e conta nas Tabelas 1 (afundamentos e interrupções) e 2 (elevações):
+
+```
+python3 scripts/calcular_indicador.py vtcd --evento B1:0.62@150ms --evento B2:1.2@2s --evento B3:0.05@40s
+```
+
+- Informe eventos já agregados por fases e no tempo (6.1.18 a 6.1.22). Eventos acima de 1 minuto, entre 0,9 e 1,1 pu ou com afundamento/elevação menor que 1 ciclo não são VTCD.
+
+### Outros indicadores — `formula`
+
+Para indicador sem fórmula embutida (TEIFa, TEIP, TEIFOPER e TEIPOPER do SM 9.2, uma revisão nova de submódulo ainda não conferida, ou outro documento):
+
+1. Rode `python3 scripts/resolver_vigente.py <submódulo>` e abra o documento vigente (no ONS, o tipo IN traz as fórmulas).
+2. Transcreva a fórmula do item, com a definição de cada variável e a unidade.
+3. Junte os valores com a pessoa (ou do documento do ONS que os publica) e registre a origem.
+4. Rode:
+
+```
+python3 scripts/calcular_indicador.py formula --nome TEIP --expr "sum(PHDP) / sum(PHP)" \
+    --var "PHDP=…" --var "PHP=…" --fonte "ONS, Submódulo 9.2, IN, rev. 2020.12, item 2.9.2.1 (Eq. 9)"
+```
+
+- Expressões aceitas: números, variáveis, `+ - * / **`, parênteses e `sum`, `min`, `max`, `abs`, `len`. Variável com vários valores: `--var "HI=12.5;3.25"` e use `sum(HI)`.
+- O script recusa calcular sem `--fonte` ou com fonte de modelo não preenchida.
+- Se o indicador depender de regra que a expressão não representa (ex.: escolha de eventos por critério), aplique o critério antes, mostre quais eventos entraram e por quê, e use o script só para a conta.

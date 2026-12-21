@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: indicador-seperacm-erac
+expected_outcome: |
+  A resposta usa o Submódulo 9.3, tipo IN, rev. 2020.12 (vigente desde 01/01/2021): SEPERACD = HC/24 (item 4.5.3.1, Eq. 13)
+  e SEPERACM = Σ SEPERACD ÷ DM (item 4.6.3.1, Eq. 14), com DM = 30 dias em abril.
+  SEPERACD = 1 em 27 dias e 0,5 em 3 dias; Σ = 28,5; SEPERACM = 28,5/30 = 0,95.
+  Patamar mínimo do 4º estágio = 0,85 (item 4.6.6.1 b): atende.

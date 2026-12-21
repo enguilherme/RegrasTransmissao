@@ -94,6 +94,8 @@ def data_iso(s: str) -> dt.date:
 MAPA = TSV.parent / "mapa-temas.md"
 INDICES_MD = ["aneel-rste.md", "ons-mpo.md", "ons-referencias.md"]
 PARAMETROS_PV = "parametros_pv_rste.json"
+INDICADORES_SM92 = "indicadores_sm92.json"
+INDICADORES_M9 = "indicadores_modulo9.json"
 
 
 def ler_mapa(path: pathlib.Path = MAPA):
@@ -140,7 +142,40 @@ def status_indices(hoje: dt.date):
         aviso = (f"ATENÇÃO: {aviso} Passou de {VALIDADE_DIAS} dias: confira na página da ANEEL se o Módulo 4 "
                  f"ainda está na rev. {par['revisao']} antes de usar calcular_pv.py --rste.")
     r.append((PARAMETROS_PV, data, aviso))
+    sm92 = json.loads((TSV.parent / INDICADORES_SM92).read_text(encoding="utf-8"))
+    data = dt.date.fromisoformat(sm92["conferido_em"])
+    dias = (hoje - data).days
+    aviso = (f"Fórmulas do SM 9.2: {sm92['tipo']} rev. {sm92['revisao']}, conferidas em {data:%d/%m/%Y} "
+             f"(há {dias} {'dia' if dias == 1 else 'dias'}).")
+    rows, _ = load()
+    vigente = revisao_vigente(rows, "9.2", sm92["tipo"], hoje)
+    if vigente and vigente != sm92["revisao"]:
+        aviso = (f"ATENÇÃO: {aviso} O índice indica a rev. {vigente} como vigente: "
+                 "confira as fórmulas antes de usar calcular_indicador.py sm92.")
+    elif dias > VALIDADE_DIAS:
+        aviso = f"ATENÇÃO: {aviso} Passou de {VALIDADE_DIAS} dias: confira se o 9.2-IN mudou de revisão."
+    r.append((INDICADORES_SM92, data, aviso))
+    m9 = json.loads((TSV.parent / INDICADORES_M9).read_text(encoding="utf-8"))
+    data = dt.date.fromisoformat(m9["conferido_em"])
+    dias = (hoje - data).days
+    revs = ", ".join(f"{k} rev. {v['revisao']}" for k, v in m9["submodulos"].items())
+    aviso = f"Fórmulas do Módulo 9 (IN): {revs}; conferidas em {data:%d/%m/%Y} (há {dias} {'dia' if dias == 1 else 'dias'})."
+    mudou = [f"{k} (índice: rev. {vig})" for k, v in m9["submodulos"].items()
+             if (vig := revisao_vigente(rows, k, v["tipo"], hoje)) and vig != v["revisao"]]
+    if mudou:
+        aviso = (f"ATENÇÃO: {aviso} Mudou de revisão no índice: {', '.join(mudou)}. Confira as fórmulas desses "
+                 "submódulos antes de usar calcular_indicador.py modulo9.")
+    elif dias > VALIDADE_DIAS:
+        aviso = f"ATENÇÃO: {aviso} Passou de {VALIDADE_DIAS} dias: confira se algum submódulo do Módulo 9 mudou de revisão."
+    r.append((INDICADORES_M9, data, aviso))
     return r
+
+
+def revisao_vigente(rows, sub: str, tipo: str, hoje: dt.date):
+    """Revisão mais recente do submódulo/tipo com vigência até hoje, segundo o índice."""
+    docs = sorted(((parse_date(x["vigencia"]), x["rev"]) for x in rows
+                   if x["sub"] == sub and x["tipo"] == tipo and parse_date(x["vigencia"]) <= hoje), reverse=True)
+    return docs[0][1] if docs else None
 
 
 def imprimir_documentos(rows, ref: dt.date, so_vigentes: bool = False):
