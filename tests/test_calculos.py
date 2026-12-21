@@ -28,6 +28,7 @@ def modulo(nome):
 
 pv = modulo("calcular_pv")
 prazo = modulo("calcular_prazo")
+indicador = modulo("calcular_indicador")
 
 
 def rodar(script, *args, entrada=None):
@@ -282,6 +283,92 @@ class TestePVRSTE(unittest.TestCase):
         d = json.loads(r.stdout)
         self.assertEqual(d["modo"], "rste")
         self.assertTrue(d["eventos"][3]["excluido"])
+
+
+def ind_json(*args):
+    r = rodar("calcular_indicador.py", *args, "--json")
+    if r.returncode != 0:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+class TesteIndicadores(unittest.TestCase):
+    def test_padrao_de_frequencia(self):
+        d = ind_json("frequencia", "--rste", "LT-500kV", "--mes", "2027-01",
+                     "--evento", "2025-12-20,outros",            # fora da janela
+                     "--evento", "2026-03-10,outros",            # conta
+                     "--evento", "2026-07-02,urgencia",          # conta (4.2.2 não exclui)
+                     "--evento", "2026-09-15,atraso_programado",  # não conta (4.2.3)
+                     "--evento", "2026-10-01,outros_energizada",  # não conta (4.2.1)
+                     "--evento", "2026-11-05,outros,excluido=item 5.1")
+        self.assertEqual(d["padrao"], 2)
+        self.assertEqual((d["inicio"], d["fim"]), ("2026-01-01", "2026-12-31"))
+        self.assertEqual(d["contados"], 2)
+        self.assertIn("no limite", d["situacao"])
+        self.assertEqual([e["conta"] for e in d["eventos"]], [False, True, True, False, False, False])
+
+    def test_padrao_ultrapassado_e_janela_com_o_mes(self):
+        d = ind_json("frequencia", "--rste", "TR-ate345kV", "--mes", "2027-01", "--incluir-mes",
+                     "--evento", "2026-01-15,outros", "--evento", "2027-01-10,religamento_nao_atendido",
+                     "--evento", "2027-01-20,outros")
+        self.assertEqual((d["inicio"], d["fim"]), ("2026-02-01", "2027-01-31"))
+        self.assertEqual(d["contados"], 1)
+        d = ind_json("frequencia", "--rste", "TR-ate345kV", "--mes", "2027-01",
+                     "--evento", "2026-01-15,outros", "--evento", "2026-06-01,outros")
+        self.assertIn("ULTRAPASSOU", d["situacao"])
+
+    def test_familia_sem_padrao_e_padrao_proprio(self):
+        d = ind_json("frequencia", "--rste", "MG", "--mes", "2027-01", "--evento", "2026-05-01,outros")
+        self.assertIn("não possui", d["situacao"])
+        r = rodar("calcular_indicador.py", "frequencia", "--padrao", "4", "--mes", "2027-01")
+        self.assertEqual(r.returncode, 2)
+        d = ind_json("frequencia", "--padrao", "4", "--fonte", "Contrato fictício", "--mes", "2027-01")
+        self.assertEqual(d["padrao"], 4)
+
+    def test_conversora(self):
+        d = ind_json("conversora", "--ano", "2026", "--pnom", "3150",
+                     "--indisponibilidade", "E1=120@3150+60@1575", "--indisponibilidade", "E2=600@787.5")
+        self.assertEqual([x["dei"] for x in d["indisponibilidades"]], ["150", "150"])  # 120 + 30; 150
+        self.assertEqual(d["minutos"], "525600")
+        self.assertEqual(d["disp"], "99.942922")  # 100 × (1 − 300 / 525600)
+        d = ind_json("conversora", "--ano", "2028", "--pnom", "100", "--indisponibilidade", "1440@100")
+        self.assertEqual(d["dias"], 366)
+        r = rodar("calcular_indicador.py", "conversora", "--pnom", "100", "--indisponibilidade", "10@200")
+        self.assertEqual(r.returncode, 2)
+
+    def test_formula(self):
+        d = ind_json("formula", "--expr", "100 * (1 - sum(HI) / HP)", "--var", "HI=12.5;3.25",
+                     "--var", "HP=8760", "--fonte", "EXEMPLO FICTÍCIO")
+        self.assertEqual(d["resultado"], "99.820205")
+        d = ind_json("formula", "--expr", "max(X) - min(X) + len(X) + abs(-2) ** 2", "--var", "X=1;5;3",
+                     "--fonte", "EXEMPLO FICTÍCIO")
+        self.assertEqual(d["resultado"], "11")
+
+    def test_formula_recusa(self):
+        casos = [
+            (["--expr", "A"], "--fonte"),
+            (["--expr", "A", "--var", "A=1", "--fonte", "item …"], "--fonte"),
+            (["--expr", "__import__('os').getcwd()", "--fonte", "X"], "não permitido"),
+            (["--expr", "A.real", "--var", "A=1", "--fonte", "X"], "não permitido"),
+            (["--expr", "A / B", "--var", "A=1", "--var", "B=0", "--fonte", "X"], "divisão por zero"),
+            (["--expr", "A + B", "--var", "A=1", "--fonte", "X"], "sem valor"),
+            (["--expr", "X * 2", "--var", "X=1;2", "--fonte", "X"], "sum()"),
+            (["--expr", "2 ** 1000", "--fonte", "X"], "expoente"),
+        ]
+        for args, trecho in casos:
+            r = rodar("calcular_indicador.py", "formula", *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn(trecho, r.stderr, args)
+
+    def test_memoria_cita_itens(self):
+        out = rodar("calcular_indicador.py", "frequencia", "--rste", "LT-230kV", "--mes", "2027-01",
+                    "--evento", "2026-02-01,urgencia").stdout
+        self.assertIn("item 2.1.3", out)
+        self.assertIn("Anexo I: Linha de Transmissão > 50 km – 230 kV", out)
+        self.assertIn("Interpretações adotadas", out)
+        out = rodar("calcular_indicador.py", "conversora", "--pnom", "100", "--indisponibilidade", "60@50").stdout
+        self.assertIn("item 3.4.1 (Eq. 1)", out)
+        self.assertNotIn("DISPa =", out)
 
 
 class TestePrazo(unittest.TestCase):

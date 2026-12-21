@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""Calcula indicadores de desempenho de funções de transmissão, com memória de cálculo.
+
+Subcomandos:
+
+  frequencia   Padrão de frequência de outros desligamentos (RSTE Mód. 4, Seção 4.3, item 2.1.3 e
+               Anexo I): conta os outros desligamentos da FT na janela de 12 meses e compara com o
+               padrão da família. Eventos de 4.2.1, 4.2.3, 4.2.4 e 4.2.5 não entram na contagem.
+
+  conversora   Duração equivalente da indisponibilidade (DEI, Eq. 1, item 3.4.1) e disponibilidade
+               anual (DISPa, Eq. 2, item 3.5) da FT – Conversora.
+
+  formula      Qualquer outro indicador (ex.: os do Submódulo 9.2 do ONS) a partir da fórmula
+               transcrita do documento vigente. Exige --fonte; não traz fórmula embutida.
+
+Os parâmetros da RSTE vêm de references/parametros_pv_rste.json (Módulo 4, rev. 2). Confira se o
+Módulo 4 ainda está nessa revisão antes de usar.
+
+Exemplos:
+  python3 scripts/calcular_indicador.py frequencia --rste LT-500kV --mes 2027-01 \\
+      --evento 2026-03-10,outros --evento 2026-07-02,urgencia --evento 2026-09-15,atraso_programado
+  python3 scripts/calcular_indicador.py conversora --ano 2026 --pnom 3150 \\
+      --indisponibilidade "E1=120@3150+60@1575" --indisponibilidade "E2=600@787.5"
+  python3 scripts/calcular_indicador.py formula --nome DISP --unidade % \\
+      --expr "100 * (1 - sum(HI) / HP)" --var "HI=12.5;3.25" --var HP=8760 \\
+      --fonte "ONS, Submódulo 9.2, IN, rev. …, item …"
+"""
+import argparse
+import ast
+import calendar
+import datetime as dt
+import json
+import operator
+import pathlib
+import sys
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from calcular_pv import MARCADOR, ErroEntrada, carregar_rste, data_br, fonte_rste, num  # noqa: E402
+
+
+def dec(valor, campo: str) -> Decimal:
+    try:
+        d = Decimal(str(valor).strip().replace(",", "."))
+    except (InvalidOperation, AttributeError):
+        raise ErroEntrada(f"{campo}: número inválido ({valor!r})")
+    if not d.is_finite():
+        raise ErroEntrada(f"{campo}: número inválido ({valor!r})")
+    return d
+
+
+def exigir_fonte(fonte, campo="--fonte"):
+    fonte = (fonte or "").strip()
+    if not fonte or MARCADOR.search(fonte) or "…" in fonte:
+        raise ErroEntrada(f"{campo}: informe documento, revisão e item de onde veio (ex.: \"ONS, Submódulo 9.2, "
+                          "IN, rev. 2020.12, item 2\"). Não use fórmula ou parâmetro de memória.")
+    return fonte
+
+
+def rodape(p: dict) -> str:
+    return (f"> Parâmetros: RSTE Mód. 4 rev. {p['revisao']}, vigente desde {data_br(p['vigente_desde'])}, "
+            f"conferidos em {data_br(p['conferido_em'])}. Confira se o Módulo 4 ainda está nessa revisão. "
+            "A apuração oficial é do ONS.")
+
+
+# ---------------------------------------------------------------- padrão de frequência
+
+def ler_mes(s: str, campo="--mes"):
+    try:
+        ano, mes = (int(x) for x in s.split("-"))
+        calendar.monthrange(ano, mes)
+        return ano, mes
+    except (ValueError, AttributeError, calendar.IllegalMonthError):
+        raise ErroEntrada(f"{campo}: use AAAA-MM (ex.: 2027-01)")
+
+
+def somar_meses(ano: int, mes: int, n: int):
+    i = ano * 12 + (mes - 1) + n
+    return i // 12, i % 12 + 1
+
+
+def janela(ano: int, mes: int, incluir_mes: bool):
+    """(início, fim exclusivo) da janela de 12 meses."""
+    fim_a, fim_m = (somar_meses(ano, mes, 1) if incluir_mes else (ano, mes))
+    ini_a, ini_m = somar_meses(fim_a, fim_m, -12)
+    return dt.date(ini_a, ini_m, 1), dt.date(fim_a, fim_m, 1)
+
+
+def ler_evento_freq(texto: str, i: int) -> dict:
+    partes = [x.strip() for x in texto.split(",")]
+    if len(partes) < 2:
+        raise ErroEntrada(f"--evento {texto!r}: use DATA,TIPO (ex.: 2026-03-10,outros)")
+    try:
+        data = dt.date.fromisoformat(partes[0][:10])
+    except ValueError:
+        raise ErroEntrada(f"--evento {texto!r}: data inválida; use AAAA-MM-DD")
+    ev = {"id": f"E{i + 1}", "data": data, "tipo": partes[1], "excluido": ""}
+    for x in partes[2:]:
+        chave, _, valor = x.partition("=")
+        if chave == "id":
+            ev["id"] = valor
+        elif chave == "excluido":
+            ev["excluido"] = valor or "motivo não informado"
+        else:
+            raise ErroEntrada(f"--evento {texto!r}: opção desconhecida {chave!r} (use id= ou excluido=)")
+    return ev
+
+
+def calcular_frequencia(a) -> dict:
+    p = carregar_rste()
+    regra = p["indicadores"]["padrao_frequencia"]
+    ano, mes = ler_mes(a.mes)
+    if a.rste:
+        if a.rste not in p["familias"]:
+            raise ErroEntrada(f"--rste: família {a.rste!r} desconhecida. Famílias: {', '.join(p['familias'])}")
+        f = p["familias"][a.rste]
+        padrao = f["padrao_frequencia"]
+        fonte_padrao = f"{fonte_rste(p, 'Anexo I')}: {f['nome']}".replace("item Anexo I", "Anexo I")
+        if a.padrao is not None:
+            fonte_padrao = f"{exigir_fonte(a.fonte, '--fonte')} (padrão próprio, item 2.1.4)"
+            padrao = int(a.padrao)
+        nome = f["nome"]
+    else:
+        if a.padrao is None:
+            raise ErroEntrada("informe --rste FAMÍLIA ou --padrao N com --fonte")
+        padrao, nome = int(a.padrao), "FT (padrão informado)"
+        fonte_padrao = exigir_fonte(a.fonte)
+    ini, fim = janela(ano, mes, a.incluir_mes)
+    conhecidos = set(regra["contam"]) | set(regra["nao_contam"]) | {k for k in p["tipos_pvi"] if not k.startswith("_")}
+    eventos = []
+    for i, t in enumerate(a.evento or []):
+        ev = ler_evento_freq(t, i)
+        if ev["tipo"] not in conhecidos:
+            raise ErroEntrada(f"evento {ev['id']}: tipo {ev['tipo']!r} desconhecido (use {', '.join(sorted(conhecidos))})")
+        if not ini <= ev["data"] < fim:
+            ev["situacao"], ev["conta"] = "fora da janela", False
+        elif ev["excluido"]:
+            ev["situacao"], ev["conta"] = f"excluído: {ev['excluido']}", False
+        elif ev["tipo"] in regra["contam"]:
+            ev["situacao"], ev["conta"] = f"conta (outros desligamentos, item {regra['contam'][ev['tipo']]})", True
+        elif ev["tipo"] in regra["nao_contam"]:
+            ev["situacao"], ev["conta"] = f"não conta (item {regra['nao_contam'][ev['tipo']]})", False
+        else:
+            ev["situacao"], ev["conta"] = "não é outros desligamentos", False
+        eventos.append(ev)
+    eventos.sort(key=lambda e: e["data"])
+    n = sum(e["conta"] for e in eventos)
+    interpretacoes = [regra["interpretacao_janela"]]
+    if any(e["tipo"] == "urgencia" and e["conta"] for e in eventos):
+        interpretacoes.append(regra["interpretacao_urgencia"])
+    if any(e["excluido"] for e in eventos):
+        interpretacoes.append(regra["interpretacao_isencoes"])
+    if padrao is None:
+        situacao = "a família não possui padrão de frequência no Anexo I"
+    elif n > padrao:
+        situacao = f"ULTRAPASSOU o padrão ({n} > {padrao}): o ONS deve informar a ANEEL para fins de fiscalização (item 2.1.3)"
+    elif n == padrao:
+        situacao = f"no limite do padrão ({n} = {padrao}): mais um outro desligamento na janela ultrapassa"
+    else:
+        situacao = f"dentro do padrão ({n} de {padrao})"
+    return {"p": p, "regra": regra, "familia": a.rste, "nome": nome, "padrao": padrao, "fonte_padrao": fonte_padrao,
+            "mes": f"{ano}-{mes:02d}", "inicio": ini, "fim": fim - dt.timedelta(days=1), "eventos": eventos,
+            "contados": n, "situacao": situacao, "interpretacoes": interpretacoes}
+
+
+def memoria_frequencia(r: dict) -> str:
+    L = ["# Memória de cálculo — Padrão de frequência de outros desligamentos", "",
+         f"FT: {r['nome']}" + (f" ({r['familia']})" if r["familia"] else "") + "  ",
+         f"Mês de apuração: {r['mes'][5:]}/{r['mes'][:4]}", "",
+         "| Item | Valor | Fonte |", "|---|---|---|",
+         f"| Regra | número de outros desligamentos na janela de 12 meses × padrão | "
+         f"{fonte_rste(r['p'], r['regra']['item'])} |",
+         f"| Padrão de frequência | {r['padrao'] if r['padrao'] is not None else 'não possui'} | {r['fonte_padrao']} |",
+         f"| Janela | {r['inicio']:%d/%m/%Y} a {r['fim']:%d/%m/%Y} | item 2.1.3 (ver interpretação) |", "",
+         "## Eventos", "", "| Evento | Data | Tipo | Situação |", "|---|---|---|---|"]
+    for e in r["eventos"]:
+        L.append(f"| {e['id']} | {e['data']:%d/%m/%Y} | {e['tipo']} | {e['situacao']} |")
+    if not r["eventos"]:
+        L.append("| — | — | — | nenhum evento informado |")
+    L += ["", "## Resultado", "", f"- Outros desligamentos contados na janela: **{r['contados']}**",
+          f"- Situação: **{r['situacao']}**", "", "## Interpretações adotadas", ""]
+    L += [f"- {i}" for i in r["interpretacoes"]] + ["", rodape(r["p"])]
+    return "\n".join(L)
+
+
+# ---------------------------------------------------------------- conversora
+
+def ler_indisponibilidade(texto: str, i: int, pnom: Decimal) -> dict:
+    rotulo, sep, resto = texto.partition("=")
+    if not sep:
+        rotulo, resto = f"I{i + 1}", texto
+    trechos = []
+    for parte in resto.split("+"):
+        minutos, arroba, mw = parte.partition("@")
+        if not arroba:
+            raise ErroEntrada(f"--indisponibilidade {texto!r}: use MINUTOS@MW[+MINUTOS@MW…]")
+        d = dec(minutos, f"indisponibilidade {rotulo}: minutos")
+        pj = dec(mw, f"indisponibilidade {rotulo}: MW")
+        if d <= 0 or pj <= 0:
+            raise ErroEntrada(f"indisponibilidade {rotulo}: minutos e MW devem ser positivos")
+        if pj > pnom:
+            raise ErroEntrada(f"indisponibilidade {rotulo}: redução de {pj} MW maior que Pnom ({pnom} MW)")
+        trechos.append((d, pj))
+    dei = sum((d * pj / pnom for d, pj in trechos), Decimal(0))
+    return {"id": rotulo.strip(), "trechos": trechos, "dei": dei}
+
+
+def calcular_conversora(a) -> dict:
+    p = carregar_rste()
+    pnom = dec(a.pnom, "--pnom")
+    if pnom <= 0:
+        raise ErroEntrada("--pnom deve ser positivo")
+    if not a.indisponibilidade:
+        raise ErroEntrada("informe ao menos uma --indisponibilidade")
+    ind = [ler_indisponibilidade(t, i, pnom) for i, t in enumerate(a.indisponibilidade)]
+    total = sum((x["dei"] for x in ind), Decimal(0))
+    r = {"p": p, "regra": p["indicadores"]["conversora"], "pnom": pnom, "indisponibilidades": ind, "soma_dei": total}
+    if a.ano:
+        dias = 366 if calendar.isleap(a.ano) else 365
+        minutos = Decimal(1440 * dias)
+        if total > minutos:
+            raise ErroEntrada("a soma das DEI passa do número de minutos do ano")
+        r.update(ano=a.ano, dias=dias, minutos=minutos, disp=Decimal(100) * (1 - total / minutos))
+    return r
+
+
+def memoria_conversora(r: dict) -> str:
+    p, g = r["p"], r["regra"]
+    L = ["# Memória de cálculo — FT – Conversora: DEI e disponibilidade anual", "",
+         "| Item | Valor | Fonte |", "|---|---|---|",
+         f"| Pnom (capacidade nominal contratada) | {num(r['pnom'])} MW | informado |",
+         f"| DEI | {g['texto_dei']} | {fonte_rste(p, g['item_dei'])} |"]
+    if "disp" in r:
+        L.append(f"| DISPa | {g['texto_disp']} | {fonte_rste(p, g['item_disp'])} |")
+    L += ["", "## Indisponibilidades", "", "| Indisponibilidade | Trechos (min × MW ÷ Pnom) | DEI (min) |", "|---|---|---|"]
+    for x in r["indisponibilidades"]:
+        trechos = " + ".join(f"{num(d)} × {num(pj)} ÷ {num(r['pnom'])}" for d, pj in x["trechos"])
+        L.append(f"| {x['id']} | {trechos} | {num(x['dei'], 4)} |")
+    L += ["", "## Resultado", "", f"- Soma das DEI: **{num(r['soma_dei'], 4)} min**"]
+    if "disp" in r:
+        L += [f"- Minutos no ano {r['ano']}: 24 × 60 × {r['dias']} = {num(r['minutos'])}",
+              f"- DISPa = 100 × (1 − {num(r['soma_dei'], 4)} ÷ {num(r['minutos'])}) = **{num(r['disp'], 4)}%**"]
+    L += ["", "## Observações", "", f"- {g['nota_incremental']} Informe em MW só a redução incremental de cada uma.",
+          f"- {g['nota_envio']}", "", rodape(p)]
+    return "\n".join(L)
+
+
+# ---------------------------------------------------------------- fórmula
+
+OPERADORES = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+              ast.Pow: operator.pow}
+FUNCOES = {"sum": lambda *a: sum(_achatar(a), Decimal(0)), "min": lambda *a: min(_achatar(a)),
+           "max": lambda *a: max(_achatar(a)), "abs": lambda x: abs(x), "len": lambda x: Decimal(len(x))}
+
+
+def _achatar(args):
+    r = []
+    for x in args:
+        r.extend(x if isinstance(x, list) else [x])
+    if not r:
+        raise ErroEntrada("função aplicada a uma lista vazia")
+    return r
+
+
+def avaliar(expr: str, valores: dict):
+    """Avalia a expressão só com números, variáveis, + − × ÷ **, parênteses e sum/min/max/abs/len."""
+    try:
+        arvore = ast.parse(expr, mode="eval")
+    except SyntaxError:
+        raise ErroEntrada(f"--expr: expressão inválida ({expr!r})")
+
+    def ev(n):
+        if isinstance(n, ast.Expression):
+            return ev(n.body)
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
+            return Decimal(str(n.value))
+        if isinstance(n, ast.Name):
+            if n.id not in valores:
+                raise ErroEntrada(f"--expr: variável {n.id!r} sem valor (informe --var {n.id}=…)")
+            return valores[n.id]
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
+            v = ev(n.operand)
+            return -v if isinstance(n.op, ast.USub) else v
+        if isinstance(n, ast.BinOp) and type(n.op) in OPERADORES:
+            x, y = ev(n.left), ev(n.right)
+            if isinstance(x, list) or isinstance(y, list):
+                raise ErroEntrada("--expr: use sum(), min(), max() ou len() para variáveis com vários valores")
+            if isinstance(n.op, ast.Pow) and abs(y) > 100:
+                raise ErroEntrada("--expr: expoente muito grande")
+            if isinstance(n.op, ast.Div) and y == 0:
+                raise ErroEntrada("--expr: divisão por zero")
+            return OPERADORES[type(n.op)](x, y)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in FUNCOES and not n.keywords:
+            return FUNCOES[n.func.id](*[ev(a) for a in n.args])
+        raise ErroEntrada(f"--expr: elemento não permitido ({ast.dump(n)[:40]}…); use números, variáveis, "
+                          "+ - * / **, parênteses e sum/min/max/abs/len")
+
+    resultado = ev(arvore)
+    if isinstance(resultado, list):
+        raise ErroEntrada("--expr: o resultado é uma lista; aplique sum(), min() ou max()")
+    return resultado
+
+
+def ler_var(texto: str):
+    nome, sep, resto = texto.partition("=")
+    nome = nome.strip()
+    if not sep or not nome.isidentifier():
+        raise ErroEntrada(f"--var {texto!r}: use NOME=VALOR ou NOME=V1;V2;V3[:descrição]")
+    valor, _, descricao = resto.partition(":")
+    itens = [v for v in valor.split(";") if v.strip()]
+    if not itens:
+        raise ErroEntrada(f"--var {texto!r}: valor ausente")
+    numeros = [dec(v, f"--var {nome}") for v in itens]
+    return nome, (numeros if ";" in valor else numeros[0]), descricao.strip()
+
+
+def calcular_formula(a) -> dict:
+    fonte = exigir_fonte(a.fonte)
+    if not a.expr:
+        raise ErroEntrada("informe --expr com a fórmula transcrita do documento")
+    valores, descricoes = {}, {}
+    for t in a.var or []:
+        nome, valor, descricao = ler_var(t)
+        valores[nome], descricoes[nome] = valor, descricao
+    resultado = avaliar(a.expr, valores)
+    return {"nome": a.nome or "Indicador", "expr": a.expr, "fonte": fonte, "valores": valores,
+            "descricoes": descricoes, "resultado": resultado, "unidade": a.unidade or "", "casas": a.casas,
+            "fonte_dados": a.fonte_dados or "informados pela pessoa"}
+
+
+def memoria_formula(r: dict) -> str:
+    def fmt(v):
+        return "; ".join(num(x, 6) for x in v) if isinstance(v, list) else num(v, 6)
+    L = [f"# Memória de cálculo — {r['nome']}", "",
+         "| Item | Valor | Fonte |", "|---|---|---|",
+         f"| Fórmula | `{r['nome']} = {r['expr']}` | {r['fonte']} |"]
+    for nome, v in r["valores"].items():
+        desc = f" ({r['descricoes'][nome]})" if r["descricoes"][nome] else ""
+        soma = f" (soma {num(sum(v, Decimal(0)), 6)})" if isinstance(v, list) else ""
+        L.append(f"| {nome}{desc} | {fmt(v)}{soma} | {r['fonte_dados']} |")
+    un = f" {r['unidade']}" if r["unidade"] else ""
+    L += ["", "## Resultado", "", f"- **{r['nome']} = {num(r['resultado'], r['casas'])}{un}**", "",
+          "> Fórmula e variáveis conforme a fonte acima, transcritas pela pessoa ou pela skill. Confira a definição de "
+          "cada variável (unidade, período, eventos que entram ou não) no documento vigente."]
+    return "\n".join(L)
+
+
+# ---------------------------------------------------------------- JSON e linha de comando
+
+def para_json(tipo: str, r: dict) -> str:
+    def conv(v):
+        if isinstance(v, Decimal):
+            return format(v.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP).normalize(), "f")
+        if isinstance(v, dt.date):
+            return v.isoformat()
+        if isinstance(v, list):
+            return [conv(x) for x in v]
+        if isinstance(v, tuple):
+            return [conv(x) for x in v]
+        if isinstance(v, dict):
+            return {k: conv(x) for k, x in v.items() if k not in ("p", "regra")}
+        return v
+    saida = {"indicador": tipo, **conv(r)}
+    if "p" in r:
+        saida["parametros"] = f"RSTE Mód. 4 rev. {r['p']['revisao']}, conferidos em {r['p']['conferido_em']}"
+    return json.dumps(saida, ensure_ascii=False, indent=2)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Calcula indicadores de desempenho com memória de cálculo.",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    f = sub.add_parser("frequencia", help="padrão de frequência de outros desligamentos (RSTE 2.1.3 e Anexo I)")
+    f.add_argument("--rste", metavar="FAMÍLIA", help="família do Anexo I (veja calcular_pv.py --regras)")
+    f.add_argument("--padrao", type=int, help="padrão próprio (contrato ou edital), com --fonte")
+    f.add_argument("--fonte", help="fonte do padrão próprio")
+    f.add_argument("--mes", required=True, help="mês de apuração AAAA-MM")
+    f.add_argument("--incluir-mes", action="store_true", help="janela móvel de 12 meses terminando no próprio mês")
+    f.add_argument("--evento", action="append", help="DATA,TIPO[,id=X][,excluido=motivo]")
+    f.add_argument("--json", action="store_true")
+
+    c = sub.add_parser("conversora", help="DEI e disponibilidade anual da FT – Conversora (RSTE 3.4.1 e 3.5)")
+    c.add_argument("--pnom", required=True, help="capacidade nominal contratada (MW)")
+    c.add_argument("--indisponibilidade", action="append",
+                   help="[ID=]MINUTOS@MW[+MINUTOS@MW…]: trechos com a capacidade reduzida em MW")
+    c.add_argument("--ano", type=int, help="ano civil, para calcular a DISPa")
+    c.add_argument("--json", action="store_true")
+
+    g = sub.add_parser("formula", help="indicador a partir da fórmula do documento vigente (exige --fonte)")
+    g.add_argument("--nome", help="nome do indicador (ex.: TDFFLT)")
+    g.add_argument("--expr", help="fórmula, ex.: \"100 * NDF / (EXT / 100)\"")
+    g.add_argument("--var", action="append", help="NOME=VALOR ou NOME=V1;V2;V3, com :descrição opcional")
+    g.add_argument("--fonte", help="documento, tipo, revisão e item da fórmula (obrigatório)")
+    g.add_argument("--fonte-dados", help="de onde vieram os valores das variáveis")
+    g.add_argument("--unidade", help="unidade do resultado (ex.: %, desligamentos/100 km/ano)")
+    g.add_argument("--casas", type=int, default=4, help="casas decimais do resultado (padrão 4)")
+    g.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+
+    try:
+        if a.cmd == "frequencia":
+            r, mem = calcular_frequencia(a), memoria_frequencia
+        elif a.cmd == "conversora":
+            r, mem = calcular_conversora(a), memoria_conversora
+        else:
+            r, mem = calcular_formula(a), memoria_formula
+    except ErroEntrada as ex:
+        print(f"Erro: {ex}", file=sys.stderr)
+        sys.exit(2)
+    print(para_json(a.cmd, r) if a.json else mem(r))
+
+
+if __name__ == "__main__":
+    main()

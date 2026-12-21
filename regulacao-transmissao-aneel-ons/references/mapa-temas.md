@@ -10,6 +10,7 @@ Use para decidir **onde abrir primeiro**. Quase toda pergunta de transmissão cr
 | PVC — FT – Conversora | Mód. 4, Seção 4.3, itens 4.4, 4.5 e 5.18 a 5.20 | SM 6.7; SM 8.3 | — |
 | Pedido/programação de desligamento e intervenções (antecedência, urgência, atraso, cancelamento) | Mód. 4, Seção 4.3 (efeito na PV: itens 4.2.2, 4.2.3, 4.2.6, 6.5); Mód. 1 (definições) | SM 4.2 (programação de intervenções); SM 5.2 (execução); SM 9.4 (indicadores de programação) | Rotinas pré-operação (MPO 4.2); Instruções 3.1.3 / 3.7 |
 | Indicadores de desempenho de equipamentos e LTs (DISPF, TDFF, TDFFLT, INDISPFF…) | Mód. 4, Seção 4.3 (padrão de frequência, Anexo I); Mód. 6, Seção 6.4 (indicadores para a ANEEL) | SM 9.2 | — |
+| Padrão de frequência de outros desligamentos, disponibilidade da FT – Conversora | Mód. 4, Seção 4.3, itens 2.1.2, 2.1.3, 3.4, 3.5 e Anexo I | SM 6.7; SM 9.2 | — |
 | Desempenho de proteção | — | SM 9.3; SM 6.12; SM 6.13 | Referências SM 2.11 |
 | Requisitos de proteção, oscilografia/registro de perturbações, teleproteção | — | SM 2.11; SM 7.6; SM 7.10 | Referências SM 2.11 |
 | Perturbações, RAP (Relatório de Análise de Perturbação), providências | Mód. 6, Seção 6.1 (comunicação com a comunidade em desligamento forçado com corte de carga) | SM 6.2; SM 6.3; SM 6.4; SM 9.5 | Rotinas pós-operação (MPO 4.3) |

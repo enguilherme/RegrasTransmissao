@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0] - 2026-12-21
+
+### Adicionado
+- Calculadora de indicadores `scripts/calcular_indicador.py`, com memória de cálculo em Markdown ou JSON:
+  - `frequencia`: padrão de frequência de outros desligamentos (RSTE Mód. 4, Seção 4.3, item 2.1.3 e Anexo I), com os tipos que não entram na contagem (4.2.1, 4.2.3, 4.2.4 e 4.2.5), janela de 12 meses e padrão próprio da concessão com fonte;
+  - `conversora`: DEI (Eq. 1, item 3.4.1) e disponibilidade anual (Eq. 2, item 3.5) da FT – Conversora;
+  - `formula`: qualquer outro indicador (ex.: SM 9.2) a partir da fórmula transcrita do documento vigente, com avaliação segura da expressão e fonte obrigatória.
+- Regras dos indicadores em `parametros_pv_rste.json` (bloco `indicadores`).
+- 7 testes e 1 eval (`indicador-padrao-frequencia`).
+
+### Alterado
+- `SKILL.md`, `calculos.md`, `mapa-temas.md` e README com os comandos de indicadores.
+
 ## [1.2.0] - 2026-12-21
 
 ### Adicionado

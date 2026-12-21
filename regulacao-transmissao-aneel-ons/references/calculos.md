@@ -93,6 +93,51 @@ python3 scripts/calcular_prazo.py --feriados 2027            # feriados nacionai
 - Se o documento não disser se os dias são úteis ou corridos, mostre as duas datas e aponte a ambiguidade.
 - O marco inicial (ciência, publicação, fim do mês de apuração…) vem do documento. Se ele não for claro, diga qual data você adotou como premissa.
 
-## Indicadores (SM 9.x e outros)
+## Indicadores — `scripts/calcular_indicador.py`
 
-Não há script, porque cada indicador tem fórmula própria. Transcreva a fórmula do documento IN vigente com o item, liste as variáveis e de onde vem cada valor, e faça a conta em código (Python inline) ou passo a passo, mostrando as unidades. Se faltar dado de entrada, pergunte ou declare a premissa.
+Três subcomandos, todos com memória de cálculo (premissas com fonte, conta, resultado) e `--json`.
+
+### Padrão de frequência de outros desligamentos (RSTE)
+
+Item 2.1.3 e Anexo I da Seção 4.3 do Módulo 4: quando o número de outros desligamentos de uma FT, nos 12 meses anteriores ao mês de apuração, **ultrapassa** o padrão da família, o ONS informa a ANEEL para fiscalização. O padrão não gera desconto por si só.
+
+```
+python3 scripts/calcular_indicador.py frequencia --rste LT-500kV --mes 2027-01 \
+    --evento 2026-03-10,outros --evento 2026-07-02,urgencia --evento 2026-09-15,atraso_programado
+```
+
+- Tipos de evento iguais aos da calculadora de PV. Contam: `outros` e `urgencia`. Não contam: `outros_energizada` (4.2.1), `atraso_programado` (4.2.3), `religamento_nao_atendido` (4.2.4 e 4.2.5). Desligamento programado, restrição e demais tipos não são outros desligamentos.
+- Evento isento de PVI (item 5) pode ser marcado com `,excluido=item 5.x — motivo`; a memória registra que tirá-lo da contagem é interpretação.
+- Janela: os 12 meses civis anteriores ao mês de apuração; `--incluir-mes` usa a janela móvel que termina no próprio mês. A escolha é interpretação e aparece na memória.
+- Famílias sem padrão no Anexo I (Módulo Geral, cabo isolado): o script informa que não há padrão. Padrão próprio da concessão: `--padrao N --fonte "contrato…"`.
+
+### FT – Conversora: DEI e disponibilidade anual (RSTE)
+
+DEI (item 3.4.1, Eq. 1) = Σ dj × Pj ÷ Pnom; DISPa (item 3.5, Eq. 2) = 100 × [1 − Σ DEI ÷ (24 × 60 × D)], D = dias do ano.
+
+```
+python3 scripts/calcular_indicador.py conversora --ano 2026 --pnom 3150 \
+    --indisponibilidade "E1=120@3150+60@1575" --indisponibilidade "E2=600@787.5"
+```
+
+Cada `--indisponibilidade` lista os trechos `MINUTOS@MW` (capacidade reduzida no trecho). Indisponibilidades simultâneas: informe só a redução incremental de cada uma (item 3.4.2). Sem `--ano`, calcula só as DEI.
+
+### Outros indicadores (SM 9.2 do ONS e demais) — `formula`
+
+O script não traz fórmulas do ONS embutidas: cada indicador tem definição própria (variáveis, período, eventos que entram), e ela muda com a revisão do documento. Por isso:
+
+1. Rode `python3 scripts/resolver_vigente.py 9.2` e abra o documento **IN** vigente (é onde ficam as fórmulas).
+2. Transcreva a fórmula do item, com a definição de cada variável e a unidade.
+3. Junte os valores com a pessoa (ou do documento do ONS que os publica) e registre a origem.
+4. Rode:
+
+```
+python3 scripts/calcular_indicador.py formula --nome TDFFLT --unidade "desligamentos/100 km/ano" \
+    --expr "100 * NDF / EXT" --var "NDF=3:desligamentos forçados no período" --var "EXT=412:extensão em km" \
+    --fonte "ONS, Submódulo 9.2, IN, rev. <x>, item <n>" --fonte-dados "informados pela transmissora"
+```
+
+- Expressões aceitas: números, variáveis, `+ - * / **`, parênteses e `sum`, `min`, `max`, `abs`, `len`. Variável com vários valores: `--var "HI=12.5;3.25"` e use `sum(HI)`.
+- O script recusa calcular sem `--fonte` ou com fonte de modelo não preenchida.
+- A fórmula do exemplo acima é só ilustração da sintaxe, não a definição do TDFFLT: use a do documento lido.
+- Se o indicador depender de regra que a expressão não representa (ex.: escolha de eventos por critério), aplique o critério antes, mostre quais eventos entraram e por quê, e use o script só para a conta.

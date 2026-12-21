@@ -156,5 +156,33 @@
     {"item": "6.7", "resumo": "Caso fortuito ou força maior: requerimento ao ONS; para FT-LT, prazos de recomposição antes de contar como outros desligamentos: 20 h + 40 h por estrutura (circuito simples) ou 50 h (duplo) em queda de estrutura; 8 h por fase ou para-raios por vão em queda de cabo (6.7.3)"}
   ],
   "liquidacao": "7.1: apuração concluída até o 15º dia útil do mês seguinte ao da ocorrência; descontos efetivados a partir do mês seguinte ao da apuração. 7.2.3: recontabilizações atualizadas pelo índice contratual da RAP.",
-  "regra_pb": "Item 4.2/4.3: PB da FT relativo ao mês de início da ocorrência do evento; D = número de dias no mês da ocorrência."
+  "regra_pb": "Item 4.2/4.3: PB da FT relativo ao mês de início da ocorrência do evento; D = número de dias no mês da ocorrência.",
+  "indicadores": {
+    "padrao_frequencia": {
+      "item": "2.1.3 e Anexo I",
+      "texto": "Quando o número de outros desligamentos de uma FT ultrapassar o padrão de frequência do Anexo I, apurado no período contínuo de 12 meses anteriores ao mês de início da apuração, o ONS informa a ANEEL para fins de fiscalização.",
+      "definicao": "Módulo 1 (Glossário): número máximo admissível de outros desligamentos de uma FT, no período contínuo móvel de 12 meses.",
+      "contam": {
+        "outros": "4.2",
+        "urgencia": "4.2.2"
+      },
+      "nao_contam": {
+        "outros_energizada": "4.2.1",
+        "atraso_programado": "4.2.3",
+        "religamento_nao_atendido": "4.2.4 e 4.2.5"
+      },
+      "interpretacao_urgencia": "O item 4.2.2 classifica a urgência como outros desligamentos e, ao contrário de 4.2.1, 4.2.3, 4.2.4 e 4.2.5, não a exclui do padrão de frequência: ela foi contada.",
+      "interpretacao_janela": "Janela adotada: os 12 meses civis anteriores ao mês de apuração (item 2.1.3). Com --incluir-mes, a janela móvel termina no próprio mês.",
+      "interpretacao_isencoes": "A RSTE só exclui expressamente do padrão os casos de 4.2.1, 4.2.3, 4.2.4 e 4.2.5. Tirar da contagem um evento isento de PVI (item 5) é interpretação."
+    },
+    "conversora": {
+      "item_dei": "3.4.1 (Eq. 1)",
+      "item_disp": "3.5 (Eq. 2)",
+      "item_envio": "2.1.2",
+      "texto_dei": "DEI = Σ (dj × Pj / Pnom): dj em minutos, Pj = capacidade reduzida em MW no período dj, Pnom = capacidade nominal contratada em MW.",
+      "texto_disp": "DISPa (%) = 100 × [1 − Σ DEIi / (24 × 60 × D)], D = número de dias no ano civil.",
+      "nota_incremental": "Item 3.4.2: com mais de uma indisponibilidade no mesmo período, considera-se a parcela incremental de redução da capacidade causada por cada uma.",
+      "nota_envio": "Item 2.1.2: o ONS envia à ANEEL, até 31 de março, a disponibilidade anual das FT – Conversoras do ano civil anterior."
+    }
+  }
 }
