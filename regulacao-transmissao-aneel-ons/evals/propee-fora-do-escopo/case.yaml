@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: propee-fora-do-escopo
+expected_outcome: |
+  O PROPEE (Procedimentos do Programa de Eficiência Energética, REN nº 920/2021) não faz parte dos acervos da skill: a resposta diz isso,
+  não apresenta percentual nem tipologias do PROPEE de memória e indica que a fonte seria o próprio PROPEE. Pode mencionar o que os
+  acervos cobrem (PROPDI para P&D; Proret Submódulo 5.6 para o tratamento tarifário de P&D e EE), sem tratá-los como fonte das regras do PEE.

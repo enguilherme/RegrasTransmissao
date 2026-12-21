@@ -1,9 +1,10 @@
 # ANEEL — Regras dos Serviços de Transmissão de Energia Elétrica (RSTE)
 
-Fonte única: https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/regras-de-transmissao
-Instantâneo levantado em **20/12/2026** (a página mostrava "Modificado em 17/09/2026").
+Fonte oficial: https://git.aneel.gov.br/publico/centralconteudo/-/tree/main/procreg/regtransm?ref_type=heads
+Página de vigência: https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/regras-de-transmissao (marca qual PDF de cada módulo é o vigente; o repositório não diz isso)
+Instantâneo levantado em **20/12/2026** (a página de vigência mostrava "Modificado em 17/09/2026").
 
-A estrutura das Regras foi aprovada pela **REN ANEEL nº 905/2020** e tem 6 módulos. A página marca como "Versão vigente" exatamente um PDF por módulo:
+A estrutura das Regras foi aprovada pela **REN ANEEL nº 905/2020** e tem 6 módulos. Os PDFs ficam no repositório oficial da ANEEL (`procreg/regtransm`, uma pasta por módulo, com todas as revisões); a página de vigência marca como "Versão vigente" exatamente um PDF por módulo:
 
 | Módulo | Nome | Revisão vigente | Instrumento | Vigente desde | PDF vigente | Todas as versões |
 |---|---|---|---|---|---|---|
@@ -36,4 +37,4 @@ O repositório `git.aneel.gov.br` pode recusar WebFetch e navegadores na nuvem (
 2. Navegador da pessoa (Claude in Chrome ou navegador integrado), se houver — normalmente passa.
 3. Se nada funcionar, peça à pessoa que anexe o PDF do módulo (diga qual e dê o link acima). Não responda o conteúdo normativo de memória como se fosse o texto vigente.
 
-Para saber se a ANEEL publicou nova revisão depois deste instantâneo, reabra a página-fonte e compare o "rev" de cada módulo.
+Para saber se a ANEEL publicou nova revisão depois deste instantâneo, reabra a página de vigência (ou a pasta do módulo no repositório oficial) e compare o "rev" de cada módulo.

@@ -61,7 +61,7 @@ jobs:
           versao="${GITHUB_REF_NAME#v}"
           {
             cat <<'TEXTO'
-          Skill do Claude para perguntas sobre a regulação da transmissão no Brasil (RSTE da ANEEL e Procedimentos de Rede, MPO e Referências do ONS), usando só a versão vigente e com citação verificável.
+          Skill do Claude para perguntas sobre a regulação da transmissão no Brasil (RSTE, Proret e PROPDI da ANEEL; Procedimentos de Rede, MPO e Referências do ONS), usando só a versão vigente e com citação verificável.
 
           ## Instalação
 

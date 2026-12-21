@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.4.0] - 2026-12-21
+
+### Alterado
+- Fontes oficiais dos acervos da ANEEL:
+  - RSTE: repositório oficial `git.aneel.gov.br/publico/centralconteudo`, pasta `procreg/regtransm`;
+  - Proret: mesmo repositório, pasta `procreg/proret`;
+  - PROPDI: página da REN nº 1.045/2022 no leis.org.
+  As páginas do gov.br da RSTE e do Proret continuam em uso só para confirmar qual versão está vigente (o repositório guarda todas as versões sem dizer qual vale), e a do Proret segue como entrada do `atualizar_proret.py`.
+- O terceiro acervo da ANEEL passa a ser só o PROPDI ("Procedimentos dos Programas de P&D"). O **PROPEE** saiu dos acervos: pergunta sobre ele é tratada como fora do escopo. `aneel-propee-propdi.md` virou `aneel-propdi.md`.
+- O texto das notas do release lista os acervos da ANEEL (RSTE, Proret e PROPDI).
+
+### Adicionado
+- Teste que confere se `SKILL.md`, README e os arquivos de referência trazem as mesmas fontes oficiais.
+- Eval `propee-fora-do-escopo`.
+
 ## [1.3.1] - 2026-12-21
 
 ### Corrigido

@@ -102,9 +102,10 @@ MAPA = TSV.parent / "mapa-temas.md"
 PRORET_TSV = TSV.parent / "proret_vigentes.tsv"
 PARAMETROS_PROPDI = "parametros_propdi.json"
 PAGINA_PRORET = "https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/proret"
+REPOSITORIO_PRORET = "https://git.aneel.gov.br/publico/centralconteudo/-/tree/main/procreg/proret?ref_type=heads"
 HISTORICO_PRORET = ("https://git.aneel.gov.br/publico/centralconteudo/-/raw/main/procreg/proret/"
                     "historico_de_atualizacoes_submodulos_proret.pdf")
-INDICES_MD = ["aneel-rste.md", "aneel-proret.md", "aneel-propee-propdi.md", "ons-mpo.md", "ons-referencias.md"]
+INDICES_MD = ["aneel-rste.md", "aneel-proret.md", "aneel-propdi.md", "ons-mpo.md", "ons-referencias.md"]
 PARAMETROS_PV = "parametros_pv_rste.json"
 INDICADORES_SM92 = "indicadores_sm92.json"
 INDICADORES_M9 = "indicadores_modulo9.json"
@@ -314,7 +315,8 @@ def main():
         if a.submodulos:
             rows = [r for r in rows if any(casa_proret(r["sub"], s) for s in a.submodulos)]
         if not rows:
-            print(f"Nenhum submódulo do Proret encontrado. Confira a página: {PAGINA_PRORET}")
+            print(f"Nenhum submódulo do Proret encontrado. Confira a página de vigência ({PAGINA_PRORET}) "
+                  f"e o repositório oficial ({REPOSITORIO_PRORET}).")
             sys.exit(1)
         imprimir_proret(rows, ref, instantaneo)
         return
@@ -333,7 +335,7 @@ def main():
                   "dos submódulos ou leia references/mapa-temas.md.")
             sys.exit(1)
         for t in temas:
-            print(f"Tema: {t['tema']}\n  ANEEL (RSTE; Proret; PROPEE/PROPDI): {t['aneel']}\n"
+            print(f"Tema: {t['tema']}\n  ANEEL (RSTE; Proret; PROPDI): {t['aneel']}\n"
                   f"  ONS — Procedimentos de Rede: {t['ons']}\n  ONS — MPO / Referências: {t['mpo']}\n")
             proret = re.findall(r"Proret (\d+\.\d+A?)(?: a (\d+\.\d+))?", t["aneel"])
             if proret:

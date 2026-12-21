@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Regenera references/proret_vigentes.tsv a partir da página do Proret na ANEEL.
+"""Regenera references/proret_vigentes.tsv a partir da página de vigência do Proret na ANEEL (gov.br).
+
+Os PDFs ficam no repositório oficial (git.aneel.gov.br, procreg/proret), que guarda todas as versões
+mas não diz qual está vigente; a página de vigência diz, e é ela que este script lê.
 
 A página lista, por submódulo, o link "versão vigente", a pasta "todas as versões", observações
 (versão com vigência futura, revogação, incorporação) e "Outros atos decisórios". Este script lê o

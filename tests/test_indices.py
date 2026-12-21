@@ -174,7 +174,7 @@ class TesteProret(unittest.TestCase):
 
     def test_status_inclui_acervos_da_aneel(self):
         out = rodar("--status").stdout
-        for nome in ("proret_vigentes.tsv", "aneel-proret.md", "aneel-propee-propdi.md"):
+        for nome in ("proret_vigentes.tsv", "aneel-proret.md", "aneel-propdi.md"):
             self.assertIn(nome, out)
 
 
@@ -254,6 +254,48 @@ class TesteAvisoInstantaneo(unittest.TestCase):
 
     def test_sem_data_com_atencao(self):
         self.assertTrue(resolver.aviso_instantaneo(None, self.base).startswith("ATENÇÃO"))
+
+
+class TesteFontesOficiais(unittest.TestCase):
+    """SKILL.md e README listam os mesmos seis acervos, com as fontes oficiais definidas pelo mantenedor."""
+    FONTES = {
+        "RSTE": "https://git.aneel.gov.br/publico/centralconteudo/-/tree/main/procreg/regtransm?ref_type=heads",
+        "Proret": "https://git.aneel.gov.br/publico/centralconteudo/-/tree/main/procreg/proret?ref_type=heads",
+        "PROPDI": "https://leis.org/aneel/lei/resolucao-normativa/2022/1045/resolucao-normativa-n-1045-2022-"
+                  "estabelece-os-procedimentos-do-programa-de-pesquisa-desenvolvimento-e-inovacao-propdi-do-"
+                  "setor-eletrico/?termo=1045%2F2022",
+    }
+
+    @staticmethod
+    def tabela(texto):
+        """{acervo: fonte} da primeira tabela cujo cabeçalho começa com '| Acervo |'."""
+        linhas = texto.split("| Acervo |", 1)[1].splitlines()[2:]
+        fontes = {}
+        for linha in linhas:
+            if not linha.startswith("|"):
+                break
+            celulas = [c.strip() for c in linha.strip("|").split("|")]
+            fontes[celulas[0]] = celulas[1]
+        return fontes
+
+    def test_skill_e_readme_iguais(self):
+        skill = self.tabela((SKILL / "SKILL.md").read_text(encoding="utf-8"))
+        readme = self.tabela((RAIZ / "README.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(skill), 6)
+        self.assertEqual(sorted(skill.values()), sorted(readme.values()))
+
+    def test_fontes_da_aneel(self):
+        skill = self.tabela((SKILL / "SKILL.md").read_text(encoding="utf-8"))
+        for sigla, url in self.FONTES.items():
+            with self.subTest(acervo=sigla):
+                linha = [a for a in skill if f"({sigla}" in a]
+                self.assertEqual(len(linha), 1, skill)
+                self.assertEqual(skill[linha[0]], url)
+        self.assertFalse([a for a in skill if "PROPEE" in a], "o PROPEE está fora dos acervos")
+        for nome, url in (("aneel-rste.md", self.FONTES["RSTE"]), ("aneel-proret.md", self.FONTES["Proret"]),
+                          ("aneel-propdi.md", self.FONTES["PROPDI"])):
+            texto = (SKILL / "references" / nome).read_text(encoding="utf-8")
+            self.assertIn(f"Fonte oficial: {url}", texto, nome)
 
 
 class TesteIndice(unittest.TestCase):

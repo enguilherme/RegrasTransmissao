@@ -2,7 +2,7 @@
 
 Use para decidir **onde abrir primeiro**. Quase toda pergunta de transmissão cruza dois níveis: a regra da ANEEL (o que é devido/descontado e por quê) e o procedimento do ONS (como se apura, se programa ou se opera). Abra os dois quando a pergunta tocar dinheiro, prazo ou responsabilidade.
 
-| Tema da pergunta | ANEEL (RSTE; Proret; PROPEE/PROPDI) | ONS — Procedimentos de Rede | ONS — MPO / Referências |
+| Tema da pergunta | ANEEL (RSTE; Proret; PROPDI) | ONS — Procedimentos de Rede | ONS — MPO / Referências |
 |---|---|---|---|
 | Definição de termo (função de transmissão, pagamento base, desligamento programado, outros desligamentos, intervenção de urgência, reforço, melhoria…) | Mód. 1, Seção 1.1 | SM 1.2 (glossário do ONS) | — |
 | Parcela Variável (PVI, PVRO), indisponibilidade, restrição operativa, fatores Ko/Kp, limites, isenções | Mód. 4, Seção 4.3 (itens 4.2 a 4.5, 5, 6 e Anexo I; resumo em `rste-parcela-variavel.md`) | SM 6.7 (apuração de indisponibilidade/restrição/sobrecarga); SM 8.3 (apuração mensal de encargos) | Rotinas de pós-operação (MPO 4.3) |
@@ -42,6 +42,6 @@ Use para decidir **onde abrir primeiro**. Quase toda pergunta de transmissão cr
 | Preço-teto da RAP em leilão de transmissão | Proret 9.8 | — | — |
 | Tarifas e revisão/reajuste das distribuidoras, custos de transmissão na tarifa, encargos de conexão | Proret 2.1 a 2.9 (revisão); Proret 3.1 a 3.4 (reajuste; 3.3 = custos de transmissão); Proret 6.3 (encargos de conexão A1); Proret 7.1 a 7.4 (estrutura tarifária) | — | — |
 | Encargos setoriais (CDE, CCC, Proinfa, ESS/EER, TFSEE, CFURH) | Proret 5.1 a 5.9 | — | — |
-| P&D (PDI — pesquisa, desenvolvimento e inovação) e eficiência energética: obrigação de investimento, PEQuI, AMPERE, projetos, encargo na tarifa | PROPDI (REN nº 1.045/2022, resumo em `propdi.md`): Mód. 2 obrigação e mínimo regional; Mód. 3 instrumentos; Mód. 4 execução, prazos, monitoramento, AMPERE/AMPARA; Mód. 5 prestação de contas e saldo; Mód. 6 PI e comunicação; PROPEE (REN nº 920/2021); Proret 5.6 | — | — |
+| P&D (PDI — pesquisa, desenvolvimento e inovação) e eficiência energética: obrigação de investimento, PEQuI, AMPERE, projetos, encargo na tarifa | PROPDI (REN nº 1.045/2022, resumo em `propdi.md`): Mód. 2 obrigação e mínimo regional; Mód. 3 instrumentos; Mód. 4 execução, prazos, monitoramento, AMPERE/AMPARA; Mód. 5 prestação de contas e saldo; Mód. 6 PI e comunicação; Proret 5.6 (P&D e EE na tarifa); o PROPEE está fora dos acervos | — | — |
 
 Se o tema não estiver aqui, procure pelo título em `ons-procedimentos-de-rede.md` (ou `python3 scripts/resolver_vigente.py --busca <termo>`) e pela árvore do MPO em `ons-mpo.md`.
