@@ -78,7 +78,7 @@ Scripts em `scripts/`, relativos ao diretório desta skill (rode a partir dele o
 
 ## Formato da resposta
 
-Comece pela resposta direta (3–5 frases). Depois:
+Comece pela resposta direta (3–6 frases). Depois:
 
 **Fundamento**
 - `<Acervo> — <documento>, <tipo>, rev. <x>, vigente desde <dd/mm/aaaa>, item <n>` (Proret: `ANEEL — Proret, Submódulo <x.y>, versão <v>, <ato>, item <n>`; sem data de início se a página não a der): o que o item estabelece, com a citação literal curta do trecho decisivo entre aspas.
