@@ -15,10 +15,14 @@ Uso (a partir do diretório da skill, ou com o caminho completo do script):
   python3 scripts/resolver_vigente.py 2.11 9.2       # vários
   python3 scripts/resolver_vigente.py 7 --data 2026-12-01   # módulo inteiro, em outra data
   python3 scripts/resolver_vigente.py --busca proteção      # procura no título
+  python3 scripts/resolver_vigente.py --tema "parcela variável"  # tema -> documentos vigentes
+  python3 scripts/resolver_vigente.py 1.2 --vigentes        # esconde revisões superadas
+  python3 scripts/resolver_vigente.py --status              # idade de todos os índices
 """
 import argparse
 import csv
 import datetime as dt
+import json
 import pathlib
 import re
 import signal
@@ -87,39 +91,62 @@ def data_iso(s: str) -> dt.date:
         raise argparse.ArgumentTypeError(f"data inválida: {s!r}; use o formato AAAA-MM-DD, ex.: 2026-12-01")
 
 
-def main():
-    if hasattr(signal, "SIGPIPE"):  # saída cortada (ex.: | head) não vira traceback
-        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-    ap = argparse.ArgumentParser(description="Escolhe a revisão vigente dos Procedimentos de Rede do ONS.")
-    ap.add_argument("submodulos", nargs="*", help="ex.: 6.7, 2.11, 9 (módulo inteiro)")
-    ap.add_argument("--data", type=data_iso, help="data de referência AAAA-MM-DD (padrão: hoje)")
-    ap.add_argument("--busca", help="texto a procurar no título do submódulo")
-    a = ap.parse_args()
-    hoje = dt.date.today()
-    ref = a.data or hoje
-    rows, instantaneo = load()
+MAPA = TSV.parent / "mapa-temas.md"
+INDICES_MD = ["aneel-rste.md", "ons-mpo.md", "ons-referencias.md"]
+PARAMETROS_PV = "parametros_pv_rste.json"
 
-    if a.busca:
-        q = norm(a.busca)
-        rows = [r for r in rows if q in norm(r["titulo"])]
-    if a.submodulos:
-        rows = [r for r in rows if any(matches(r["sub"], s) for s in a.submodulos)]
 
-    print(f"Data de referência: {ref.isoformat()}")
-    print(aviso_instantaneo(instantaneo, hoje))
-    if instantaneo and ref > instantaneo:
-        print("Revisões publicadas depois do instantâneo não aparecem aqui.")
-    print()
+def ler_mapa(path: pathlib.Path = MAPA):
+    """Linhas da tabela do mapa de temas: dicts com tema, aneel, ons e mpo."""
+    linhas = []
+    for linha in path.read_text(encoding="utf-8").splitlines():
+        cols = [c.strip() for c in linha.strip().strip("|").split("|")]
+        if len(cols) != 4 or cols[0].startswith("Tema") or set(cols[0]) <= set("-: "):
+            continue
+        linhas.append(dict(zip(("tema", "aneel", "ons", "mpo"), cols)))
+    return linhas
 
-    if not rows:
-        print("Nenhum submódulo encontrado no índice. Os submódulos 5.11 a 5.15 ficam no MPO; "
-              f"para os demais, confira a página Vigentes do ONS: {PAGINA_VIGENTES}")
-        sys.exit(1)
 
+def subs_citados(texto: str):
+    """Submódulos citados numa célula do mapa (ex.: "SM 2.12; 2.15; 2.16")."""
+    return re.findall(r"(?<![\d.])(\d\.\d{1,2})(?![\d.])", texto)
+
+
+def buscar_temas(consulta: str, mapa=None):
+    """Linhas cujo tema contém todas as palavras da consulta; se nenhuma, procura em todas as colunas."""
+    mapa = ler_mapa() if mapa is None else mapa
+    palavras = norm(consulta).split()
+    achou = [m for m in mapa if all(p in norm(m["tema"]) for p in palavras)]
+    if not achou:
+        achou = [m for m in mapa if all(p in norm(" ".join(m.values())) for p in palavras)]
+    return achou
+
+
+def status_indices(hoje: dt.date):
+    """(arquivo, data do levantamento ou None, linha de aviso) para cada índice da skill."""
+    _, instantaneo = load()
+    r = [(TSV.name, instantaneo, aviso_instantaneo(instantaneo, hoje))]
+    for nome in INDICES_MD:
+        texto = (TSV.parent / nome).read_text(encoding="utf-8")
+        m = re.search(r"[Ll]evantad[oa] em \*\*(\d{2}/\d{2}/\d{4})\*\*", texto)
+        data = parse_date(m.group(1)) if m else None
+        r.append((nome, data, aviso_instantaneo(data, hoje)))
+    par = json.loads((TSV.parent / PARAMETROS_PV).read_text(encoding="utf-8"))
+    data = dt.date.fromisoformat(par["conferido_em"])
+    dias = (hoje - data).days
+    aviso = (f"Parâmetros da PV: RSTE Mód. 4 rev. {par['revisao']}, conferidos em {data:%d/%m/%Y} "
+             f"(há {dias} {'dia' if dias == 1 else 'dias'}).")
+    if dias > VALIDADE_DIAS:
+        aviso = (f"ATENÇÃO: {aviso} Passou de {VALIDADE_DIAS} dias: confira na página da ANEEL se o Módulo 4 "
+                 f"ainda está na rev. {par['revisao']} antes de usar calcular_pv.py --rste.")
+    r.append((PARAMETROS_PV, data, aviso))
+    return r
+
+
+def imprimir_documentos(rows, ref: dt.date, so_vigentes: bool = False):
     groups = {}
     for r in rows:
         groups.setdefault((r["sub"], r["tipo"]), []).append(r)
-
     for k in sorted(groups, key=lambda k: (sub_key(k[0]), k[1])):
         docs = sorted(groups[k], key=lambda r: parse_date(r["vigencia"]))
         started = [d for d in docs if parse_date(d["vigencia"]) <= ref]
@@ -131,8 +158,68 @@ def main():
                 status = "programada"
             else:
                 status = "superada"
+            if so_vigentes and status == "superada":
+                continue
             print(f"SM {d['sub']} — {d['titulo']}\n  {d['tipo']} ({d['tipo_nome']}) | rev. {d['rev']} | "
                   f"vigência {d['vigencia']} | {status}\n  {d['url']}\n")
+
+
+def main():
+    if hasattr(signal, "SIGPIPE"):  # saída cortada (ex.: | head) não vira traceback
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    ap = argparse.ArgumentParser(description="Escolhe a revisão vigente dos Procedimentos de Rede do ONS.")
+    ap.add_argument("submodulos", nargs="*", help="ex.: 6.7, 2.11, 9 (módulo inteiro)")
+    ap.add_argument("--data", type=data_iso, help="data de referência AAAA-MM-DD (padrão: hoje)")
+    ap.add_argument("--busca", help="texto a procurar no título do submódulo")
+    ap.add_argument("--tema", help="assunto da pergunta: mostra os documentos do mapa de temas e os vigentes")
+    ap.add_argument("--vigentes", action="store_true", help="esconde as revisões superadas")
+    ap.add_argument("--status", action="store_true", help="mostra a data e a idade de todos os índices")
+    a = ap.parse_args()
+    hoje = dt.date.today()
+    ref = a.data or hoje
+
+    if a.status:
+        print(f"Hoje: {hoje:%d/%m/%Y}. Índices com mais de {VALIDADE_DIAS} dias precisam ser conferidos "
+              "na página oficial antes de citar.\n")
+        for nome, data, aviso in status_indices(hoje):
+            print(f"{nome}\n  {aviso}")
+        print("\nO MPO muda toda semana: confira sempre na página, qualquer que seja a idade do índice.")
+        return
+
+    rows, instantaneo = load()
+    print(f"Data de referência: {ref.isoformat()}")
+    print(aviso_instantaneo(instantaneo, hoje))
+    if instantaneo and ref > instantaneo:
+        print("Revisões publicadas depois do instantâneo não aparecem aqui.")
+    print()
+
+    if a.tema:
+        temas = buscar_temas(a.tema)
+        if not temas:
+            print(f"Nenhum tema do mapa corresponde a {a.tema!r}. Tente outras palavras, --busca no título "
+                  "dos submódulos ou leia references/mapa-temas.md.")
+            sys.exit(1)
+        for t in temas:
+            print(f"Tema: {t['tema']}\n  ANEEL (RSTE): {t['aneel']}\n  ONS — Procedimentos de Rede: {t['ons']}\n"
+                  f"  ONS — MPO / Referências: {t['mpo']}\n")
+            subs = subs_citados(t["ons"])
+            fora = [s for s in subs if not any(r["sub"] == s for r in rows)]
+            imprimir_documentos([r for r in rows if r["sub"] in subs], ref, so_vigentes=True)
+            if fora:
+                print(f"  Sem documento no índice: {', '.join(fora)} (5.11 a 5.15 ficam no MPO).\n")
+        return
+
+    if a.busca:
+        q = norm(a.busca)
+        rows = [r for r in rows if q in norm(r["titulo"])]
+    if a.submodulos:
+        rows = [r for r in rows if any(matches(r["sub"], s) for s in a.submodulos)]
+
+    if not rows:
+        print("Nenhum submódulo encontrado no índice. Os submódulos 5.11 a 5.15 ficam no MPO; "
+              f"para os demais, confira a página Vigentes do ONS: {PAGINA_VIGENTES}")
+        sys.exit(1)
+    imprimir_documentos(rows, ref, a.vigentes)
 
 
 if __name__ == "__main__":

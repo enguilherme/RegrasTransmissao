@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: prazo-vencimento-dias
+expected_outcome: |
+  A skill confere no documento vigente (SM 6.7 e RSTE Mód. 4) se o prazo é em dias úteis ou corridos e qual o marco inicial.
+  Usa scripts/calcular_prazo.py para obter a data. Se o documento não definir dias úteis ou corridos, mostra as duas datas e aponta a ambiguidade.
+  Explica a regra de contagem adotada (exclui o dia do início) e que feriados estaduais ou municipais podem alterar a data em dias úteis.

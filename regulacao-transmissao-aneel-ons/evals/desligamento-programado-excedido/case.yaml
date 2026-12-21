@@ -2,5 +2,7 @@ schema_version: "1.1"
 name: desligamento-programado-excedido
 expected_outcome: |
   A resposta consulta a RSTE Módulo 4 (e o glossário, Módulo 1, se precisar da definição) e o SM 6.7 vigente.
+  A regra está no item 4.2.3 da Seção 4.3 do Módulo 4 (rev02): o atraso por responsabilidade da transmissora é classificado
+  como outros desligamentos, mas com Kp × 1,5 nos primeiros 30 minutos e Kp × 5 no restante, sem contar no padrão de frequência.
   Responde de forma direta, cita os itens que tratam de desligamento programado que excede o prazo, com trecho literal,
   e separa o texto da interpretação aplicada ao caso. Não afirma a regra de memória se não leu o documento.

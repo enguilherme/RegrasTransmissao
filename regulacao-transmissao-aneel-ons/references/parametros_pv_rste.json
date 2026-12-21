@@ -1,0 +1,160 @@
+{
+  "_sobre": "Parâmetros da Parcela Variável extraídos da RSTE, Módulo 4, Seção 4.3 (Qualidade), revisão 2. Usados por scripts/calcular_pv.py --rste. Ao sair nova revisão do Módulo 4, confira e atualize este arquivo, a data em 'conferido_em' e references/rste-parcela-variavel.md.",
+  "documento": "RSTE (ANEEL), Módulo 4 – Prestação dos Serviços, Seção 4.3 – Qualidade",
+  "revisao": "2",
+  "instrumento": "REN ANEEL nº 1.137/2025",
+  "vigente_desde": "2025-10-30",
+  "conferido_em": "2026-12-21",
+  "pdf": "https://git.aneel.gov.br/publico/centralconteudo/-/raw/main/procreg/regtransm/modulo04/mod04_prestacao_servicos_rev02.pdf",
+  "minutos_por_dia": 1440,
+  "limiar_ko_min": 300,
+  "familias": {
+    "MG": {"nome": "Módulo Geral", "ko": 150, "kp": 10, "padrao_frequencia": null},
+    "LT-ate5km": {"nome": "Linha de Transmissão ≤ 5 km (qualquer tensão)", "ko": 150, "kp": 10, "padrao_frequencia": 1},
+    "LT-5a50km": {"nome": "Linha de Transmissão > 5 km e ≤ 50 km (qualquer tensão)", "ko": 150, "kp": 10, "padrao_frequencia": 1},
+    "LT-230kV": {"nome": "Linha de Transmissão > 50 km – 230 kV", "ko": 150, "kp": 10, "padrao_frequencia": 3},
+    "LT-345kV": {"nome": "Linha de Transmissão 345 kV", "ko": 150, "kp": 10, "padrao_frequencia": 2},
+    "LT-440kV": {"nome": "Linha de Transmissão 440 kV", "ko": 150, "kp": 10, "padrao_frequencia": 2},
+    "LT-500kV": {"nome": "Linha de Transmissão 500 kV", "ko": 150, "kp": 10, "padrao_frequencia": 2},
+    "LT-750kV": {"nome": "Linha de Transmissão 750 kV", "ko": 150, "kp": 10, "padrao_frequencia": 3},
+    "LT-cabo-isolado": {"nome": "Linha de Transmissão – Cabo Isolado (qualquer tensão)", "ko": 50, "kp": 2.5, "padrao_frequencia": null},
+    "LT-CCAT": {"nome": "Linha de Transmissão – CCAT (qualquer tensão)", "ko": 50, "kp": 10, "padrao_frequencia": 3},
+    "TR-trifasico": {"nome": "Transformação – Trifásico (qualquer tensão)", "ko": 50, "kp": 5, "padrao_frequencia": 1},
+    "TR-ate345kV": {"nome": "Transformação ≤ 345 kV", "ko": 150, "kp": 10, "padrao_frequencia": 1},
+    "TR-acima345kV": {"nome": "Transformação > 345 kV", "ko": 150, "kp": 10, "padrao_frequencia": 1},
+    "REA-ate345kV": {"nome": "Controle de Reativo – Reator ≤ 345 kV", "ko": 150, "kp": 10, "padrao_frequencia": 1},
+    "REA-acima345kV": {"nome": "Controle de Reativo – Reator > 345 kV", "ko": 150, "kp": 10, "padrao_frequencia": 1},
+    "CRE": {"nome": "Controle de Reativo – Compensador Estático", "ko": 150, "kp": 7.5, "padrao_frequencia": 3},
+    "CSI": {"nome": "Controle de Reativo – Compensador Síncrono", "ko": 50, "kp": 2.5, "padrao_frequencia": 3},
+    "BC": {"nome": "Controle de Reativo – Banco de Capacitor", "ko": 100, "kp": 5, "padrao_frequencia": 3},
+    "CSE": {"nome": "Controle de Reativo – Compensação Série", "ko": 150, "kp": 7.5, "padrao_frequencia": 3}
+  },
+  "fonte_familias": "Anexo I da Seção 4.3 (padrão de frequência de outros desligamentos e fatores Ko e Kp)",
+  "nota_familias": "Item 2.1.4: não se aplicam os Ko e Kp do Anexo I às instalações de concessão licitada cujos fatores estejam no edital, no contrato de concessão ou em resolução autorizativa. Nesse caso, use o modo com parâmetros próprios.",
+  "tipos_pvi": {
+    "programado": {
+      "descricao": "Desligamento programado",
+      "faixas": [{"k": "kp"}],
+      "item": "4.2 (Eq. 3)"
+    },
+    "outros": {
+      "descricao": "Outros desligamentos (qualquer indisponibilidade não programada)",
+      "faixas": [{"ate_min": 300, "k": "ko"}, {"k": "kp"}],
+      "item": "4.2 (Eq. 3: Ko reduzido para Kp após o 300º minuto)"
+    },
+    "outros_energizada": {
+      "descricao": "Desligamento de FT com intervenção programada em instalação energizada",
+      "faixas": [{"k": "kp"}],
+      "item": "4.2.1 (outros desligamentos com Ko igual a Kp; não conta no padrão de frequência)"
+    },
+    "urgencia": {
+      "descricao": "Desligamento para intervenção de urgência",
+      "faixas": [{"ate_min": 300, "k": 50}, {"k": "kp"}],
+      "item": "4.2.2 (Ko igual a 50)",
+      "interpretacao": "A redução para Kp após o 300º minuto vem da definição de Ko na Eq. 3 (item 4.2); o item 4.2.2 fixa apenas Ko = 50."
+    },
+    "atraso_programado": {
+      "descricao": "Atraso na devolução de desligamento programado, por responsabilidade da transmissora",
+      "faixas": [{"ate_min": 30, "k": "1.5*kp"}, {"k": "5*kp"}],
+      "item": "4.2.3 (Kp × 1,5 nos primeiros 30 min de atraso e Kp × 5 no período subsequente; não conta no padrão de frequência)"
+    },
+    "religamento_nao_atendido": {
+      "descricao": "FT não religada após pedido do ONS (apta ou desligada por conveniência operativa)",
+      "faixas": [{"ate_min": 300, "k": "ko"}, {"k": "kp"}],
+      "item": "4.2.4 e 4.2.5 (classificado como outros desligamentos; não conta no padrão de frequência)"
+    },
+    "programado_nao_utilizado": {
+      "descricao": "Parte do período programado não utilizada (devolução antecipada)",
+      "faixas": [{"k": "0.2*kp"}],
+      "item": "4.2.6 (PVI calculada sobre 20% do período programado e não utilizado)",
+      "interpretacao": "O item não diz qual fator usar; adotado Kp, por se tratar de período programado."
+    },
+    "cancelamento_menos_5_dias": {
+      "descricao": "Cancelamento pela transmissora, com menos de 5 dias de antecedência, de desligamento aprovado pelo ONS",
+      "faixas": [{"k": "0.2*kp"}],
+      "item": "6.5 (desconto equivalente a 20% do período programado; ver exceções em 6.5.1)",
+      "interpretacao": "O item não diz qual fator usar; adotado Kp, por se tratar de período programado."
+    },
+    "manutencao_20_a_30h": {
+      "descricao": "Manutenção preventiva cadastrada: período acima de 20 h e até 30 h (FT-TR, FT-Controle de Reativo exceto compensador síncrono, FT-LT)",
+      "faixas": [{"k": 1}],
+      "item": "5.3.3 (Kp igual a 1 para o período superior a 20 e inferior ou igual a 30 horas)"
+    },
+    "restricao": {
+      "descricao": "Restrição operativa (PVRO): use fator_reducao = redução proporcional da capacidade (ROL ou ROC)",
+      "faixas": [{"k": 1}],
+      "item": "4.3 (Eq. 4: PVRO = PB/(24·60·D) × Σ(ROL × DROL) + Σ(ROC × DROC))"
+    }
+  },
+  "tipos_pvc": {
+    "_nota": "FT – Conversora: não se aplica PVI nem PVRO (item 3.3.1). Eq. 5: PVC = PB/(24·60·D) × Σ d × (0,025 + K × P/Pnom); use fator_reducao = P/Pnom (capacidade reduzida ÷ nominal contratada).",
+    "conv_programada": {"descricao": "Indisponibilidade programada, dentro do período programado", "faixas": [{"k": 5}], "item": "4.4.1"},
+    "conv_programada_excedente": {"descricao": "Indisponibilidade programada, período que excede o programado", "faixas": [{"k": 7.5}], "item": "4.4.1"},
+    "conv_urgencia": {"descricao": "Indisponibilidade de urgência", "faixas": [{"ate_min": 300, "k": 25}, {"k": 5}], "item": "4.4.2"},
+    "conv_outras": {"descricao": "Outras indisponibilidades", "faixas": [{"ate_min": 300, "k": 75}, {"k": 5}], "item": "4.4.3"},
+    "conv_outras_durante_programada": {"descricao": "Outras indisponibilidades durante indisponibilidade programada sem redução de capacidade, com riscos informados na programação", "faixas": [{"k": 5}], "item": "4.4.4"},
+    "conv_ppm_excedente": {"descricao": "Indisponibilidade programada no período preferencial de manutenção que excede a isenção de 80 horas equivalentes (até 40 horas equivalentes)", "faixas": [{"k": 1}], "item": "5.18.3"}
+  },
+  "adicional_pvc": 0.025,
+  "limites": {
+    "item": "4.5",
+    "mensal_fracao_pb": 0.5,
+    "mensal_texto": "a) 50% do PB da FT no mês de apuração, deslocando-se para os meses subsequentes o saldo que restar",
+    "doze_meses_fracao_pb": 0.25,
+    "doze_meses_texto": "b) 25% do somatório dos PB da FT no período contínuo de 12 meses, incluindo o mês anterior ao da apuração",
+    "multiconcessao_fracao_pb": 0.5,
+    "multiconcessao_texto": "c) 50% do somatório dos PB da FT com equipamentos de mais de uma concessão, no período contínuo de 12 meses",
+    "concessao_fracao_rap": 0.125,
+    "concessao_texto": "d) 12,5% da RAP da concessão no período contínuo de 12 meses, considerando PVI e PVRO de todas as FT da concessão",
+    "consequencias": "4.5.1: atingido limite b), c) ou d) com a FT ainda indisponível ou restrita, o ONS informa a fiscalização da ANEEL. 4.5.2: após 30 dias consecutivos sem retorno, o ONS suspende o PB da FT (exceto FT – Conversora, que segue o 4.5.3)."
+  },
+  "pva": {
+    "item": "4.1",
+    "dias_maximos": 90,
+    "dias_faixa_reduzida": 60,
+    "fracao_faixa_reduzida": 0.25,
+    "fracao_faixa_cheia": 1.0,
+    "parcelas": 18,
+    "texto": "Atraso limitado a 90 dias; dias 1 a 60 a 25% do valor pro rata-dia do PB; dias 61 a 90 ao valor pro rata-dia do PB; desconto em 18 parcelas iguais a partir da entrada em operação comercial (4.1.1)."
+  },
+  "isencoes_pvi": [
+    {"item": "5.1", "resumo": "Desligamento solicitado pelo ONS"},
+    {"item": "5.2", "resumo": "Desligamento programado já iniciado e suspenso a pedido do ONS"},
+    {"item": "5.3", "resumo": "Manutenção preventiva cadastrada no sistema do ONS: 20 h por intervenção a cada 3 anos (FT-TR e FT-Controle de Reativo, exceto compensador síncrono); 20 h a cada 6 anos (FT-LT); 1.080 h a cada 5 anos (compensador síncrono). Divisão em duas intervenções em 5.3.1 e 5.3.2; de 20 h a 30 h aplica-se Kp = 1 (5.3.3)"},
+    {"item": "5.4", "resumo": "Desligamento no Programa Mensal de Intervenção para ampliação, reforço ou melhoria do PMI ou do Plano de Outorgas"},
+    {"item": "5.5", "resumo": "Desligamento pedido pela transmissora por segurança de terceiros ou serviços/obras de utilidade pública"},
+    {"item": "5.6", "resumo": "Contingência em instalação de terceiro, com ajuste e atuação corretos da proteção"},
+    {"item": "5.7", "resumo": "Atuação correta de Sistema Especial de Proteção"},
+    {"item": "5.8", "resumo": "Falha em FT cujo desligamento pedido pela transmissora no Programa Mensal de Intervenção não foi atendido pelo ONS, a partir da data originalmente pedida"},
+    {"item": "5.9", "resumo": "Até 3 h iniciais por falha de transformador ou reator substituído por equipamento reserva"},
+    {"item": "5.10", "resumo": "Até 120 h iniciais por falha permanente em FT-LT Cabo Isolado com trechos enterrados ou submersos (período adicional possível, alínea a)"},
+    {"item": "5.11", "resumo": "Tempo de religamento manual de FT-LT com religamento automático desativado ou não instalado por restrição sistêmica ou determinação do ONS"},
+    {"item": "5.12", "resumo": "FT desenergizada em consequência de intervenção em outra FT, atendidas as condições das alíneas a) a e)"},
+    {"item": "5.13", "resumo": "Projeto de P&D cadastrado na ANEEL e em execução, atendidas as condições das alíneas a) a c)"},
+    {"item": "5.14", "resumo": "72 h contínuas após falha de transformador ou reator, para transporte e instalação de outro que não esteja na subestação"},
+    {"item": "5.15", "resumo": "Limitação técnica de religamento de compensadores, bancos de capacitores e compensação série, previamente declarada e validada pelo ONS"},
+    {"item": "5.16", "resumo": "Desligamento decorrente de investigação solicitada pela ANEEL"},
+    {"item": "5.17", "resumo": "PVI e PVRO: 6 meses a partir da entrada em operação comercial de nova FT ou novo equipamento principal (5.17.1 e 5.17.2)"}
+  ],
+  "isencoes_pvc": [
+    {"item": "5.18", "resumo": "Indisponibilidade programada no período preferencial de manutenção: isenta até 80 horas equivalentes; acima disso, K = 1 até 40 horas equivalentes (5.18.3); não vale para o que exceder o programado (5.18.4)"},
+    {"item": "5.19", "resumo": "Demais indisponibilidades: sem PVC enquanto as horas equivalentes dos últimos 12 meses forem ≤ 20 h; não vale para o que exceder o programado"},
+    {"item": "5.20", "resumo": "12 meses a partir da entrada em operação comercial de nova FT – Conversora"}
+  ],
+  "criterios_especiais": [
+    {"item": "3.1", "resumo": "Eventos com duração igual ou superior a 1 minuto são apurados pelo ONS (exceto FT – Conversora)"},
+    {"item": "3.1.3", "resumo": "FT assistida remotamente, energizada, sem possibilidade de manobra ou operação: PVI com os parâmetros de outros desligamentos"},
+    {"item": "3.1.5", "resumo": "FT com instalações de mais de uma concessão: desconto sobre a parcela de receita da transmissora responsável pelo evento"},
+    {"item": "3.6", "resumo": "Equipamento reserva remunerado: em vez de PVI, desconto da parcela da RAP do equipamento (3.6.1 e 3.6.2)"},
+    {"item": "3.7", "resumo": "Queimada ou incêndio florestal: aplica-se PVI ou PVRO (100% de restrição se impedir o uso de FT disponível); recontabilização possível nos casos de 3.7.4 e 3.7.5"},
+    {"item": "4.3.1 a 4.3.4", "resumo": "PVRO: redução em relação ao valor contratado; recalculada a cada mudança da restrição; terciário proporcional à capacidade; cessa quando a transmissora informa a eliminação ou restrição devida a terceiro"},
+    {"item": "6.1", "resumo": "Uso parcial de FT a pedido do ONS: PVI sobre o PB dos terminais ou equipamentos principais indisponíveis (exceto FT – Módulo Geral)"},
+    {"item": "6.2", "resumo": "FT – Módulo Geral: PB multiplicado pela razão entre FT indisponíveis e total de FT da subestação; disjuntores em 6.2.2 (razão de disjuntores no arranjo disjuntor e meio; 50% nos demais)"},
+    {"item": "6.3", "resumo": "FT-LT operando com reator não manobrável indisponível: PVI sobre a parcela do PB do reator, com Ko ou Kp da FT-LT; PVRO no restante se houver restrição (6.3.1)"},
+    {"item": "6.4", "resumo": "Compensação série com módulo de controle indisponível: PVI sobre 80% do PB da FT"},
+    {"item": "6.5", "resumo": "Cancelamento com menos de 5 dias: desconto equivalente a 20% do período programado; exceções por clima adverso ou urgências (6.5.1)"},
+    {"item": "6.7", "resumo": "Caso fortuito ou força maior: requerimento ao ONS; para FT-LT, prazos de recomposição antes de contar como outros desligamentos: 20 h + 40 h por estrutura (circuito simples) ou 50 h (duplo) em queda de estrutura; 8 h por fase ou para-raios por vão em queda de cabo (6.7.3)"}
+  ],
+  "liquidacao": "7.1: apuração concluída até o 15º dia útil do mês seguinte ao da ocorrência; descontos efetivados a partir do mês seguinte ao da apuração. 7.2.3: recontabilizações atualizadas pelo índice contratual da RAP.",
+  "regra_pb": "Item 4.2/4.3: PB da FT relativo ao mês de início da ocorrência do evento; D = número de dias no mês da ocorrência."
+}
