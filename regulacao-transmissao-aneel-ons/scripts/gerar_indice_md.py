@@ -17,7 +17,8 @@ import pathlib
 import re
 import sys
 
-from resolver_vigente import TSV, load, sub_key
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # funciona de qualquer diretório
+from resolver_vigente import TSV, load, sub_key  # noqa: E402
 
 MD = TSV.parent / "ons-procedimentos-de-rede.md"
 INICIO = "<!-- INICIO: lista gerada por scripts/gerar_indice_md.py a partir de pr_vigentes.tsv. Não edite à mão. -->"
