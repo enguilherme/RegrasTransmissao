@@ -6,9 +6,11 @@
 - Calculadora de indicadores `scripts/calcular_indicador.py`, com memória de cálculo em Markdown ou JSON:
   - `frequencia`: padrão de frequência de outros desligamentos (RSTE Mód. 4, Seção 4.3, item 2.1.3 e Anexo I), com os tipos que não entram na contagem (4.2.1, 4.2.3, 4.2.4 e 4.2.5), janela de 12 meses e padrão próprio da concessão com fonte;
   - `conversora`: DEI (Eq. 1, item 3.4.1) e disponibilidade anual (Eq. 2, item 3.5) da FT – Conversora;
-  - `formula`: qualquer outro indicador (ex.: SM 9.2) a partir da fórmula transcrita do documento vigente, com avaliação segura da expressão e fonte obrigatória.
-- Regras dos indicadores em `parametros_pv_rste.json` (bloco `indicadores`).
-- 7 testes e 1 eval (`indicador-padrao-frequencia`).
+  - `sm92`: os 49 indicadores do Submódulo 9.2 do ONS (IN, rev. 2020.12), com fórmulas conferidas no PDF em `references/indicadores_sm92.json`, item e número da equação, agregação por função, equipamento ou circuito e fator de anualização do ano;
+  - `formula`: qualquer outro indicador a partir da fórmula transcrita do documento vigente, com avaliação segura da expressão e fonte obrigatória.
+- Regras dos indicadores da RSTE em `parametros_pv_rste.json` (bloco `indicadores`).
+- `resolver_vigente.py --status` confere se as fórmulas do SM 9.2 ainda são da revisão vigente no índice.
+- 11 testes e 2 evals (`indicador-padrao-frequencia`, `indicador-tdfflt-calculo`); critério novo em `tdfflt-submodulo-9-2`.
 
 ### Alterado
 - `SKILL.md`, `calculos.md`, `mapa-temas.md` e README com os comandos de indicadores.

@@ -20,7 +20,7 @@ Quando você faz uma pergunta regulatória ou operativa, a skill segue um fluxo 
 3. **Lê o texto vigente** no PDF oficial, em vez de responder de memória.
 4. **Resolve conflitos pela hierarquia**: RSTE (ANEEL) > Procedimentos de Rede > MPO > Referências.
 5. **Responde com citação verificável**: resposta direta, depois o fundamento com acervo, documento, tipo, revisão, data de vigência e item, com um trecho curto entre aspas e o link do PDF lido.
-6. **Calcula quando a pergunta pede um número**: Parcela Variável (PVI, PVRO, PVC e PVA) com memória de cálculo, vencimento de prazos em dias corridos e úteis, e indicadores (padrão de frequência de outros desligamentos, disponibilidade da FT – Conversora e, pela fórmula do documento vigente, os do SM 9.2). Na PV, usa os fatores Ko e Kp do Anexo I e as regras da Seção 4.3 do Módulo 4 da RSTE (rev02, conferida no PDF), cada um com o seu item; para concessões com fatores próprios no contrato, aceita os fatores informados com a fonte.
+6. **Calcula quando a pergunta pede um número**: Parcela Variável (PVI, PVRO, PVC e PVA) com memória de cálculo, vencimento de prazos em dias corridos e úteis, e indicadores (padrão de frequência de outros desligamentos, disponibilidade da FT – Conversora e os 49 indicadores do Submódulo 9.2 do ONS, com item e equação). Na PV, usa os fatores Ko e Kp do Anexo I e as regras da Seção 4.3 do Módulo 4 da RSTE (rev02, conferida no PDF), cada um com o seu item; para concessões com fatores próprios no contrato, aceita os fatores informados com a fonte.
 
 Ela se recusa a usar fontes fora desses quatro acervos. Se a resposta depender de outro documento (contrato de concessão, despacho, nota técnica, versão histórica), ela avisa e diz qual documento seria necessário.
 
@@ -33,6 +33,7 @@ regulacao-transmissao-aneel-ons/
 │   ├── aneel-rste.md                # módulos da RSTE: revisão, REN, vigência e seções
 │   ├── rste-parcela-variavel.md     # Mód. 4, Seção 4.3 (PV) resumida item a item
 │   ├── parametros_pv_rste.json      # Ko/Kp do Anexo I, tipos de evento, limites e isenções (usado pela calculadora)
+│   ├── indicadores_sm92.json        # fórmulas do SM 9.2-IN (rev. 2020.12) com item e equação
 │   ├── ons-procedimentos-de-rede.md # lista de submódulos e tipos (gerada a partir do TSV)
 │   ├── pr_vigentes.tsv              # fonte única: submódulo, tipo, revisão, vigência e link
 │   ├── ons-mpo.md                   # como navegar o MPO e as MOPs
@@ -42,7 +43,7 @@ regulacao-transmissao-aneel-ons/
 ├── scripts/
 │   ├── resolver_vigente.py          # revisão vigente, busca por tema/título, idade dos índices
 │   ├── calcular_pv.py               # Parcela Variável (PVI, PVRO, PVC, PVA) com memória de cálculo
-│   ├── calcular_indicador.py        # padrão de frequência, DEI/DISPa da conversora, indicador por fórmula
+│   ├── calcular_indicador.py        # padrão de frequência, conversora, indicadores do SM 9.2, fórmula
 │   ├── calcular_prazo.py            # vencimento em dias corridos e úteis
 │   └── gerar_indice_md.py           # regera a lista do .md a partir do TSV
 └── evals/                           # casos de teste da skill (não precisam ir no .zip)
@@ -111,7 +112,8 @@ Na conversa, basta perguntar: a skill escolhe e roda os scripts sozinha. Os coma
 | Cálculo de PVA | `python3 scripts/calcular_pv.py --pva 75 --pb 600000 --mes 2026-11` | "Quanto pagamos de PVA por 75 dias de atraso?" |
 | Padrão de frequência de outros desligamentos | `python3 scripts/calcular_indicador.py frequencia --rste LT-500kV --mes 2027-01 --evento 2026-03-10,outros` | "A LT já estourou o padrão de frequência?" |
 | Disponibilidade da FT – Conversora | `python3 scripts/calcular_indicador.py conversora --ano 2026 --pnom 3150 --indisponibilidade "600@787.5"` | "Qual a disponibilidade anual da conversora?" |
-| Indicador por fórmula (ex.: SM 9.2) | `python3 scripts/calcular_indicador.py formula --expr "…" --var … --fonte "…"` | "Calcule o TDFFLT da nossa LT" |
+| Indicadores do SM 9.2 | `python3 scripts/calcular_indicador.py sm92 TDFFLT --ano 2026 --elemento "C1:NDF=2,HD=8700,ext=180"` | "Calcule o TDFFLT da nossa LT" |
+| Indicador por fórmula | `python3 scripts/calcular_indicador.py formula --expr "…" --var … --fonte "…"` | "Calcule a TEIP com esta fórmula…" |
 | Vencimento de prazo | `python3 scripts/calcular_prazo.py 2027-01-05 90` | "Até quando vai o prazo de 90 dias?" |
 | Lista de feriados | `python3 scripts/calcular_prazo.py --feriados 2027` | "Quais feriados entram na contagem?" |
 | Atualizar a lista de submódulos | `python3 scripts/gerar_indice_md.py` | (manutenção) |
@@ -238,7 +240,17 @@ python3 scripts/calcular_indicador.py conversora --ano 2026 --pnom 3150 \
   --indisponibilidade "E1=120@3150+60@1575" --indisponibilidade "E2=600@787.5"
 ```
 
-**Qualquer outro indicador** (ex.: os do SM 9.2): a fórmula vem do documento IN vigente, transcrita com o item; sem `--fonte`, o script não calcula. A fórmula abaixo é **fictícia**, só para mostrar a sintaxe:
+**Indicadores do Submódulo 9.2 do ONS** (IN, rev. 2020.12, vigente desde 01/01/2021): DISPF, DMDFF, FDFF, INDISPPF, INDISPFF, TDFFLT, TDFF e os de manutenção (DISP, INDISPMP, INDISPMF, TDF, TFM e TMR por tipo de equipamento e para LT). Cada `--elemento` é uma função, equipamento ou circuito; vários elementos formam a agregação.
+
+```bash
+python3 scripts/calcular_indicador.py sm92 --lista        # códigos, equações, itens e variáveis
+python3 scripts/calcular_indicador.py sm92 TDFFLT --ano 2026 \
+  --elemento "C1:NDF=2,HD=8700,ext=180" --elemento "C2:NDF=1,HD=8650,ext=95"
+python3 scripts/calcular_indicador.py sm92 DISPLT --ano 2026 --elemento "C1:HD=8700,ext=200"
+python3 scripts/calcular_indicador.py sm92 TMRTR --elemento "T1:HIR=30,NDF=2" --elemento "T2:HIR=10,NDF=2"
+```
+
+**Qualquer outro indicador** (ex.: TEIFa e TEIP, de geração): a fórmula vem do documento vigente, transcrita com o item; sem `--fonte`, o script não calcula. A fórmula abaixo é **fictícia**, só para mostrar a sintaxe:
 
 ```bash
 python3 scripts/calcular_indicador.py formula --nome DISP --unidade % \
@@ -297,12 +309,12 @@ python3 scripts/gerar_indice_md.py --check   # só confere se o .md está em dia
 python3 -m unittest discover -s tests -v
 ```
 
-São 69 testes. Conferem:
+São 73 testes. Conferem:
 - o `resolver_vigente.py`: revisão vigente, programada e superada; busca; `--tema`, `--status` e `--vigentes`; datas inválidas; aviso de índice velho;
-- as calculadoras, com resultados conferidos à mão: fatores do Anexo I da RSTE, tipos especiais (urgência, atraso, devolução antecipada), PVC com adicional, PVA, limites do item 4.5 com saldo deslocado, fatores próprios com fonte, faixas por evento e acumuladas no mês, evento na virada do mês, eventos excluídos, recusa sem fonte, padrão de frequência (janela, tipos que contam e não contam), DEI e disponibilidade da conversora, avaliação segura de fórmulas, dias úteis com feriados e Páscoa;
+- as calculadoras, com resultados conferidos à mão: fatores do Anexo I da RSTE, tipos especiais (urgência, atraso, devolução antecipada), PVC com adicional, PVA, limites do item 4.5 com saldo deslocado, fatores próprios com fonte, faixas por evento e acumuladas no mês, evento na virada do mês, eventos excluídos, recusa sem fonte, padrão de frequência (janela, tipos que contam e não contam), DEI e disponibilidade da conversora, indicadores do SM 9.2 (ponderações por potência e extensão, ano bissexto), avaliação segura de fórmulas, dias úteis com feriados e Páscoa;
 - a consistência dos índices: campos do TSV, lista do `.md` em dia com o TSV, submódulos citados no mapa de temas, exemplo do `SKILL.md`.
 
-**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 16 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos, PVA, padrão de frequência e vencimento de prazo. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação) e, nos casos de PV, os itens e valores conferidos na Seção 4.3 do Módulo 4 (rev02).
+**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 17 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos, PVA, padrão de frequência, TDFFLT e vencimento de prazo. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação) e, nos casos de PV, os itens e valores conferidos na Seção 4.3 do Módulo 4 (rev02).
 
 Com o Claude Code, rode a partir da pasta da skill:
 

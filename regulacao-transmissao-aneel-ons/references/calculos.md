@@ -95,7 +95,7 @@ python3 scripts/calcular_prazo.py --feriados 2027            # feriados nacionai
 
 ## Indicadores — `scripts/calcular_indicador.py`
 
-Três subcomandos, todos com memória de cálculo (premissas com fonte, conta, resultado) e `--json`.
+Quatro subcomandos, todos com memória de cálculo (premissas com fonte, conta, resultado) e `--json`.
 
 ### Padrão de frequência de outros desligamentos (RSTE)
 
@@ -122,22 +122,41 @@ python3 scripts/calcular_indicador.py conversora --ano 2026 --pnom 3150 \
 
 Cada `--indisponibilidade` lista os trechos `MINUTOS@MW` (capacidade reduzida no trecho). Indisponibilidades simultâneas: informe só a redução incremental de cada uma (item 3.4.2). Sem `--ano`, calcula só as DEI.
 
-### Outros indicadores (SM 9.2 do ONS e demais) — `formula`
+### Indicadores do Submódulo 9.2 do ONS — `sm92`
 
-O script não traz fórmulas do ONS embutidas: cada indicador tem definição própria (variáveis, período, eventos que entram), e ela muda com a revisão do documento. Por isso:
+As fórmulas do **Submódulo 9.2, tipo IN, rev. 2020.12** (vigente desde 01/01/2021) estão em `indicadores_sm92.json`, conferidas no PDF, com item e número da equação. São 49 indicadores:
 
-1. Rode `python3 scripts/resolver_vigente.py 9.2` e abra o documento **IN** vigente (é onde ficam as fórmulas).
+- **Operação (funções transmissão e geração, sem expurgos — item 1.1.1):** DISPF (Eq. 1), DMDFF (2), FDFF (3), INDISPPF (4), INDISPFF (5), TDFFLT (6), TDFF (7).
+- **Manutenção (equipamentos e LT):** DISP de GT/GH/CS/CE (12, ponderado pela potência), DISPTR/DISPRT (13), DISPLT (14, ponderado pela extensão), INDISPMP (15 a 17), INDISPMF (18 a 20), TDF (21), TDFLT (22), TFM (23), TFMLT (24), TMR (25), por tipo de equipamento.
+
+```
+python3 scripts/calcular_indicador.py sm92 --lista                   # códigos, equações, itens e variáveis
+python3 scripts/calcular_indicador.py sm92 TDFFLT --ano 2026 \
+    --elemento "C1:NDF=2,HD=8700,ext=180" --elemento "C2:NDF=1,HD=8650,ext=95"
+python3 scripts/calcular_indicador.py sm92 DISPLT --ano 2026 --elemento "C1:HD=8700,ext=200"
+```
+
+- Cada `--elemento` é uma função, um equipamento ou um circuito, com as variáveis da fórmula (`--lista` mostra quais). Vários elementos formam a agregação (somas no numerador e no denominador, como nas equações).
+- O significado de cada símbolo muda entre indicadores: no TDFFLT, `HD` são horas **de serviço**; no TDFLT e no DISPLT, horas **disponíveis**. A memória de cálculo mostra a definição usada.
+- `--ano` escolhe 8.760 ou 8.784 h (item 2.1.2.2) e, se `HP` faltar, adota o ano inteiro — para equipamento que entrou em operação no período, informe `HP` desde a entrada (item 2.1.2.3).
+- Nas Eq. 21 a 24 o documento diz "8.748 para anos bissextos"; o script usa 8.784, como o item 2.1.2.2, e registra isso como interpretação.
+- As faixas normal, alerta e insatisfatória (item 3.15) não estão no documento: o ONS as fixa provisoriamente.
+- Antes de usar, `resolver_vigente.py --status` confere se o 9.2-IN do índice ainda é a rev. 2020.12.
+
+### Outros indicadores — `formula`
+
+Para indicador sem fórmula embutida (TEIFa, TEIP, TEIFOPER e TEIPOPER do SM 9.2, ou de outro documento):
+
+1. Rode `python3 scripts/resolver_vigente.py <submódulo>` e abra o documento vigente (no ONS, o tipo IN traz as fórmulas).
 2. Transcreva a fórmula do item, com a definição de cada variável e a unidade.
 3. Junte os valores com a pessoa (ou do documento do ONS que os publica) e registre a origem.
 4. Rode:
 
 ```
-python3 scripts/calcular_indicador.py formula --nome TDFFLT --unidade "desligamentos/100 km/ano" \
-    --expr "100 * NDF / EXT" --var "NDF=3:desligamentos forçados no período" --var "EXT=412:extensão em km" \
-    --fonte "ONS, Submódulo 9.2, IN, rev. <x>, item <n>" --fonte-dados "informados pela transmissora"
+python3 scripts/calcular_indicador.py formula --nome TEIP --expr "sum(PHDP) / sum(PHP)" \
+    --var "PHDP=…" --var "PHP=…" --fonte "ONS, Submódulo 9.2, IN, rev. 2020.12, item 2.9.2.1 (Eq. 9)"
 ```
 
 - Expressões aceitas: números, variáveis, `+ - * / **`, parênteses e `sum`, `min`, `max`, `abs`, `len`. Variável com vários valores: `--var "HI=12.5;3.25"` e use `sum(HI)`.
 - O script recusa calcular sem `--fonte` ou com fonte de modelo não preenchida.
-- A fórmula do exemplo acima é só ilustração da sintaxe, não a definição do TDFFLT: use a do documento lido.
 - Se o indicador depender de regra que a expressão não representa (ex.: escolha de eventos por critério), aplique o critério antes, mostre quais eventos entraram e por quê, e use o script só para a conta.

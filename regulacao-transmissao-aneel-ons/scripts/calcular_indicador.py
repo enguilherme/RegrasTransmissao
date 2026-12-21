@@ -10,6 +10,10 @@ Subcomandos:
   conversora   Duração equivalente da indisponibilidade (DEI, Eq. 1, item 3.4.1) e disponibilidade
                anual (DISPa, Eq. 2, item 3.5) da FT – Conversora.
 
+  sm92         Indicadores do Submódulo 9.2 do ONS (IN, rev. 2020.12): DISPF, DMDFF, FDFF, INDISPPF,
+               INDISPFF, TDFFLT, TDFF e os de manutenção (DISP, INDISPMP, INDISPMF, TDF, TFM, TMR por
+               tipo de equipamento e LT), a partir dos dados de cada função, equipamento ou circuito.
+
   formula      Qualquer outro indicador (ex.: os do Submódulo 9.2 do ONS) a partir da fórmula
                transcrita do documento vigente. Exige --fonte; não traz fórmula embutida.
 
@@ -21,6 +25,9 @@ Exemplos:
       --evento 2026-03-10,outros --evento 2026-07-02,urgencia --evento 2026-09-15,atraso_programado
   python3 scripts/calcular_indicador.py conversora --ano 2026 --pnom 3150 \\
       --indisponibilidade "E1=120@3150+60@1575" --indisponibilidade "E2=600@787.5"
+  python3 scripts/calcular_indicador.py sm92 --lista
+  python3 scripts/calcular_indicador.py sm92 TDFFLT --ano 2026 \\
+      --elemento "C1:NDF=2,HD=8700,ext=180" --elemento "C2:NDF=1,HD=8650,ext=95"
   python3 scripts/calcular_indicador.py formula --nome DISP --unidade % \\
       --expr "100 * (1 - sum(HI) / HP)" --var "HI=12.5;3.25" --var HP=8760 \\
       --fonte "ONS, Submódulo 9.2, IN, rev. …, item …"
@@ -345,6 +352,127 @@ def memoria_formula(r: dict) -> str:
     return "\n".join(L)
 
 
+# ---------------------------------------------------------------- SM 9.2 (ONS)
+
+INDICADORES_SM92 = pathlib.Path(__file__).resolve().parent.parent / "references" / "indicadores_sm92.json"
+
+
+def carregar_sm92() -> dict:
+    return json.loads(INDICADORES_SM92.read_text(encoding="utf-8"))
+
+
+def fonte_sm92(q: dict, d: dict) -> str:
+    return (f"ONS, Submódulo 9.2, {q['tipo']}, rev. {q['revisao']}, vigente desde {data_br(q['vigente_desde'])}, "
+            f"item {d['item']} ({d['equacao']})")
+
+
+def ler_elemento(texto: str, i: int, permitidas) -> dict:
+    rotulo, sep, resto = texto.partition(":")
+    if not sep or "=" in rotulo:
+        rotulo, resto = f"#{i + 1}", texto
+    valores = {}
+    for parte in resto.split(","):
+        if not parte.strip():
+            continue
+        nome, igual, valor = parte.partition("=")
+        nome = nome.strip()
+        if not igual:
+            raise ErroEntrada(f"--elemento {texto!r}: use [ID:]VAR=VALOR,VAR=VALOR")
+        if nome not in permitidas:
+            raise ErroEntrada(f"--elemento {rotulo}: variável {nome!r} não usada neste indicador "
+                              f"(use {', '.join(permitidas)})")
+        v = dec(valor, f"--elemento {rotulo}: {nome}")
+        if v < 0:
+            raise ErroEntrada(f"--elemento {rotulo}: {nome} não pode ser negativo")
+        valores[nome] = v
+    return {"id": rotulo.strip(), "valores": valores}
+
+
+def calcular_sm92(a) -> dict:
+    q = carregar_sm92()
+    codigo = (a.indicador or "").upper()
+    if codigo not in q["indicadores"]:
+        raise ErroEntrada(f"indicador {a.indicador!r} desconhecido; veja a lista com: sm92 --lista")
+    d = q["indicadores"][codigo]
+    permitidas = list(d["variaveis"])
+    notas = list(d.get("notas", []))
+    if a.ano:
+        horas_ano = Decimal(q["fator_anual"]["bissexto" if calendar.isleap(a.ano) else "normal"])
+    else:
+        horas_ano = Decimal(q["fator_anual"]["normal"])
+    if not a.elemento:
+        raise ErroEntrada("informe ao menos um --elemento (função, equipamento ou circuito)")
+    elementos = [ler_elemento(t, i, permitidas) for i, t in enumerate(a.elemento)]
+    for e in elementos:
+        if "HP" in permitidas and "HP" not in e["valores"] and a.ano:
+            e["valores"]["HP"] = horas_ano
+            e["hp_padrao"] = True
+        faltam = [v for v in permitidas if v not in e["valores"]]
+        if faltam:
+            raise ErroEntrada(f"elemento {e['id']}: faltam {', '.join(faltam)} "
+                              f"({'; '.join(f'{v} = {d['variaveis'][v]}' for v in faltam)})")
+    if any(e.get("hp_padrao") for e in elementos):
+        notas.append(f"HP não informado: adotado {num(horas_ano)} h, o ano {a.ano} inteiro (item 2.1.2.2). "
+                     "Para equipamento que entrou em operação no período, informe HP desde a entrada.")
+    forma, n, m = d["forma"], d["numerador"], d["denominador"]
+    linhas, soma_n, soma_d = [], Decimal(0), Decimal(0)
+    for e in elementos:
+        v = e["valores"]
+        peso = (v["P"] if forma == "razao_P" else v["ext"] / 100 if forma in ("razao_ext", "taxa_ext") else None)
+        num_i = v[n] * peso if forma in ("razao_P", "razao_ext") else v[n]
+        den_i = v[m] * peso if peso is not None else v[m]
+        soma_n += num_i
+        soma_d += den_i
+        linhas.append({"id": e["id"], "valores": v, "numerador": num_i, "denominador": den_i})
+    if soma_d == 0:
+        raise ErroEntrada(f"o denominador ({m}) soma zero")
+    fator = horas_ano if d["fator"] == "anual" else Decimal(d["fator"])
+    if d["fator"] == "anual" and not a.ano:
+        notas.append("Sem --ano, adotado o fator de anualização 8.760 (ano não bissexto).")
+    return {"q": q, "codigo": codigo, "def": d, "elementos": linhas, "soma_num": soma_n, "soma_den": soma_d,
+            "fator": fator, "resultado": soma_n / soma_d * fator, "notas": notas, "ano": a.ano}
+
+
+def memoria_sm92(r: dict) -> str:
+    q, d = r["q"], r["def"]
+    forma = q["formas"][d["forma"]]
+    peso = {"razao_P": "P × ", "razao_ext": "ext/100 × ", "taxa_ext": "ext/100 × "}.get(d["forma"], "")
+    num_rot = f"{peso}{d['numerador']}" if d["forma"] in ("razao_P", "razao_ext") else d["numerador"]
+    den_rot = f"{peso}{d['denominador']}"
+    L = [f"# Memória de cálculo — {r['codigo']} ({d['nome']})", "",
+         "| Item | Valor | Fonte |", "|---|---|---|",
+         f"| Fórmula | {r['codigo']} = {forma.replace('numerador', d['numerador']).replace('denominador', d['denominador'])}"
+         f" | {fonte_sm92(q, d)} |"]
+    for v, desc in d["variaveis"].items():
+        L.append(f"| {v} | {desc} | informado |")
+    rot_fator = "fator de anualização" if d["fator"] == "anual" else "fator"
+    L += [f"| {rot_fator} | {num(r['fator'])} | {'item 2.1.2.2' if d['fator'] == 'anual' else d['equacao']} |", "",
+          "## Elementos", "", f"| Elemento | Dados | {num_rot} | {den_rot} |", "|---|---|---|---|"]
+    for e in r["elementos"]:
+        dados = "; ".join(f"{k} = {num(v, 4)}" for k, v in e["valores"].items())
+        L.append(f"| {e['id']} | {dados} | {num(e['numerador'], 4)} | {num(e['denominador'], 4)} |")
+    L += ["", "## Resultado", "",
+          f"- Σ {num_rot} = {num(r['soma_num'], 4)}; Σ {den_rot} = {num(r['soma_den'], 4)}",
+          f"- {r['codigo']} = {num(r['soma_num'], 4)} ÷ {num(r['soma_den'], 4)} × {num(r['fator'])} = "
+          f"**{num(r['resultado'], 4)} {d['unidade']}**", ""]
+    if r["notas"]:
+        L += ["## Observações do documento e premissas", ""] + [f"- {x}" for x in r["notas"]] + [""]
+    L.append(f"> Fórmula do Submódulo 9.2-{q['tipo']}, rev. {q['revisao']}, conferida no PDF em "
+             f"{data_br(q['conferido_em'])}; confira se ainda é a revisão vigente (resolver_vigente.py 9.2). "
+             "Os valores divulgados pelo ONS são a referência oficial.")
+    return "\n".join(L)
+
+
+def listar_sm92() -> str:
+    q = carregar_sm92()
+    L = [f"{q['documento']}, {q['tipo']}, rev. {q['revisao']} (vigente desde {data_br(q['vigente_desde'])}); "
+         f"conferido em {data_br(q['conferido_em'])}.", ""]
+    for cod, d in q["indicadores"].items():
+        L.append(f"  {cod:<12} {d['equacao']:<7} item {d['item']:<9} variáveis: {', '.join(d['variaveis'])}  — {d['nome']}")
+    L += ["", q["nao_embutidos"]]
+    return "\n".join(L)
+
+
 # ---------------------------------------------------------------- JSON e linha de comando
 
 def para_json(tipo: str, r: dict) -> str:
@@ -358,9 +486,11 @@ def para_json(tipo: str, r: dict) -> str:
         if isinstance(v, tuple):
             return [conv(x) for x in v]
         if isinstance(v, dict):
-            return {k: conv(x) for k, x in v.items() if k not in ("p", "regra")}
+            return {k: conv(x) for k, x in v.items() if k not in ("p", "regra", "q")}
         return v
     saida = {"indicador": tipo, **conv(r)}
+    if "q" in r:
+        saida["fonte"] = fonte_sm92(r["q"], r["def"])
     if "p" in r:
         saida["parametros"] = f"RSTE Mód. 4 rev. {r['p']['revisao']}, conferidos em {r['p']['conferido_em']}"
     return json.dumps(saida, ensure_ascii=False, indent=2)
@@ -396,6 +526,13 @@ def main():
     g.add_argument("--unidade", help="unidade do resultado (ex.: %, desligamentos/100 km/ano)")
     g.add_argument("--casas", type=int, default=4, help="casas decimais do resultado (padrão 4)")
     g.add_argument("--json", action="store_true")
+    m = sub.add_parser("sm92", help="indicadores do Submódulo 9.2 do ONS (DISPF, TDFFLT, DISPLT, TMR…)")
+    m.add_argument("indicador", nargs="?", help="código do indicador (ex.: TDFFLT); veja --lista")
+    m.add_argument("--lista", action="store_true", help="lista os indicadores, equações e variáveis")
+    m.add_argument("--elemento", action="append",
+                   help="[ID:]VAR=VALOR,VAR=VALOR — uma função, equipamento ou circuito por opção")
+    m.add_argument("--ano", type=int, help="ano civil: define 8.760 ou 8.784 h e o HP padrão")
+    m.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
     try:
@@ -403,6 +540,11 @@ def main():
             r, mem = calcular_frequencia(a), memoria_frequencia
         elif a.cmd == "conversora":
             r, mem = calcular_conversora(a), memoria_conversora
+        elif a.cmd == "sm92":
+            if a.lista or not a.indicador:
+                print(listar_sm92())
+                return
+            r, mem = calcular_sm92(a), memoria_sm92
         else:
             r, mem = calcular_formula(a), memoria_formula
     except ErroEntrada as ex:

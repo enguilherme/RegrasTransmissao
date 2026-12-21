@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: indicador-tdfflt-calculo
+expected_outcome: |
+  A resposta usa a Eq. 6 do Submódulo 9.2, tipo IN, rev. 2020.12 (vigente desde 01/01/2021), item 2.6.2.1:
+  TDFFLT = Σ NDF ÷ Σ (ext/100 × HD) × 8.760 (2026 não é bissexto), com HD = horas de serviço.
+  Σ NDF = 3; Σ (ext/100 × HD) = 1,8 × 8.700 + 0,95 × 8.650 = 23.877,5; TDFFLT ≈ 1,1006 desligamentos/100 km/ano.
+  A memória de cálculo mostra as parcelas, e os dados aparecem como informados pela pessoa.

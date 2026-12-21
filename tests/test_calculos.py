@@ -292,6 +292,10 @@ def ind_json(*args):
     return json.loads(r.stdout)
 
 
+def csv_rows():
+    return modulo("resolver_vigente").load()[0]
+
+
 class TesteIndicadores(unittest.TestCase):
     def test_padrao_de_frequencia(self):
         d = ind_json("frequencia", "--rste", "LT-500kV", "--mes", "2027-01",
@@ -359,6 +363,55 @@ class TesteIndicadores(unittest.TestCase):
             r = rodar("calcular_indicador.py", "formula", *args)
             self.assertEqual(r.returncode, 2, args)
             self.assertIn(trecho, r.stderr, args)
+
+    def test_sm92_definicoes(self):
+        q = json.loads((SCRIPTS.parent / "references" / "indicadores_sm92.json").read_text(encoding="utf-8"))
+        self.assertEqual((q["tipo"], q["revisao"], q["vigente_desde"]), ("IN", "2020.12", "2021-01-01"))
+        rev_indice = [r["rev"] for r in csv_rows() if r["sub"] == "9.2" and r["tipo"] == "IN"]
+        self.assertIn(q["revisao"], rev_indice)
+        i = q["indicadores"]
+        self.assertEqual((i["TDFFLT"]["item"], i["TDFFLT"]["equacao"], i["TDFFLT"]["forma"]), ("2.6.2.1", "Eq. 6", "taxa_ext"))
+        self.assertEqual((i["DISPLT"]["item"], i["DISPLT"]["forma"]), ("3.3.2.1", "razao_ext"))
+        self.assertEqual(i["TMRLT"]["equacao"], "Eq. 25")
+        for cod, d in i.items():
+            self.assertIn(d["forma"], q["formas"], cod)
+            self.assertIn(d["numerador"], d["variaveis"], cod)
+            self.assertIn(d["denominador"], d["variaveis"], cod)
+
+    def test_sm92_tdfflt(self):
+        d = ind_json("sm92", "TDFFLT", "--ano", "2026",
+                     "--elemento", "C1:NDF=2,HD=8700,ext=180", "--elemento", "C2:NDF=1,HD=8650,ext=95")
+        self.assertEqual(d["soma_den"], "23877.5")       # 1,8 × 8700 + 0,95 × 8650
+        self.assertEqual(d["resultado"], "1.100618")     # 3 ÷ 23877,5 × 8760
+        self.assertIn("item 2.6.2.1 (Eq. 6)", d["fonte"])
+
+    def test_sm92_ponderacoes_e_ano_bissexto(self):
+        d = ind_json("sm92", "DISPCS", "--ano", "2026",
+                     "--elemento", "CS1:HD=8000,P=100", "--elemento", "CS2:HD=8760,P=300")
+        self.assertEqual(d["resultado"], "97.83105")     # (100×8000 + 300×8760) ÷ (400 × 8760) × 100
+        d = ind_json("sm92", "DISPLT", "--ano", "2028", "--elemento", "C1:HD=8700,ext=200",
+                     "--elemento", "C2:HD=8784,HP=8784,ext=100")
+        self.assertEqual(d["resultado"], "99.362477")    # HP padrão de 8.784 h em 2028
+        d = ind_json("sm92", "TDFTR", "--ano", "2028", "--elemento", "NDF=1,HX=4392")
+        self.assertEqual(d["fator"], "8784")
+        self.assertEqual(d["resultado"], "2")
+        d = ind_json("sm92", "TMRTR", "--elemento", "T1:HIR=30,NDF=2", "--elemento", "T2:HIR=10,NDF=2")
+        self.assertEqual(d["resultado"], "10")
+
+    def test_sm92_erros(self):
+        casos = [
+            (["XYZ", "--elemento", "HD=1"], "desconhecido"),
+            (["DISPF", "--elemento", "F1:HD=10"], "faltam HP"),
+            (["DISPF", "--elemento", "F1:HD=10,HP=20,XX=1"], "não usada"),
+            (["DISPF", "--elemento", "F1:HD=-1,HP=20"], "negativo"),
+            (["DMDFF", "--elemento", "F1:HDF=3,NDF=0"], "soma zero"),
+            (["DISPF"], "--elemento"),
+        ]
+        for args, trecho in casos:
+            r = rodar("calcular_indicador.py", "sm92", *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn(trecho, r.stderr, args)
+        self.assertIn("TDFFLT", rodar("calcular_indicador.py", "sm92", "--lista").stdout)
 
     def test_memoria_cita_itens(self):
         out = rodar("calcular_indicador.py", "frequencia", "--rste", "LT-230kV", "--mes", "2027-01",
@@ -438,7 +491,8 @@ class TesteResolverNovasOpcoes(unittest.TestCase):
 
     def test_status_lista_todos_os_indices(self):
         out = rodar("resolver_vigente.py", "--status").stdout
-        for nome in ("pr_vigentes.tsv", "aneel-rste.md", "ons-mpo.md", "ons-referencias.md", "parametros_pv_rste.json"):
+        for nome in ("pr_vigentes.tsv", "aneel-rste.md", "ons-mpo.md", "ons-referencias.md", "parametros_pv_rste.json",
+                     "indicadores_sm92.json"):
             self.assertIn(nome, out)
         self.assertNotIn("não informa a data", out)
 

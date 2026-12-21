@@ -33,7 +33,8 @@ Scripts em `scripts/`, relativos ao diretório desta skill (rode a partir dele o
 | Calcular PVA (atraso na entrada em operação) | `python3 scripts/calcular_pv.py --pva <dias> --pb <PB> --mes AAAA-MM` |
 | Padrão de frequência de outros desligamentos (RSTE 2.1.3) | `python3 scripts/calcular_indicador.py frequencia --rste <FAMÍLIA> --mes AAAA-MM --evento AAAA-MM-DD,<tipo>` |
 | DEI e disponibilidade anual da FT – Conversora | `python3 scripts/calcular_indicador.py conversora --ano AAAA --pnom <MW> --indisponibilidade "<min>@<MW>"` |
-| Outro indicador (ex.: SM 9.2) pela fórmula do documento | `python3 scripts/calcular_indicador.py formula --expr "<fórmula>" --var X=… --fonte "<doc, rev., item>"` |
+| Indicadores do SM 9.2 (DISPF, TDFFLT, DISPLT, TMR…) | `python3 scripts/calcular_indicador.py sm92 <CÓDIGO> --ano AAAA --elemento "ID:VAR=…,VAR=…"` (lista: `sm92 --lista`) |
+| Outro indicador pela fórmula do documento | `python3 scripts/calcular_indicador.py formula --expr "<fórmula>" --var X=… --fonte "<doc, rev., item>"` |
 | Vencimento de prazo em dias corridos e úteis | `python3 scripts/calcular_prazo.py <AAAA-MM-DD> <dias>` |
 
 ## Fluxo de resposta
@@ -47,7 +48,7 @@ Scripts em `scripts/`, relativos ao diretório desta skill (rode a partir dele o
    - Uma revisão já aprovada mas com vigência futura não é a vigente; mencione-a como "programada" se mudar a resposta.
 
 3. **Leia o texto vigente**, não responda pelo título.
-   - PDFs do ONS (Procedimentos de Rede e MPO) abrem com WebFetch pelos links do índice. Peça ao WebFetch os itens específicos e, para o trecho que fundamenta a resposta, a transcrição literal do item com sua numeração.
+   - PDFs do ONS (Procedimentos de Rede e MPO) abrem com WebFetch pelos links do índice. As fórmulas do SM 9.2-IN já estão em `references/indicadores_sm92.json`, com item e equação. Peça ao WebFetch os itens específicos e, para o trecho que fundamenta a resposta, a transcrição literal do item com sua numeração.
    - Um submódulo se divide entre tipos de documento, e a resposta costuma estar espalhada entre eles: **prazos e responsáveis** ficam no **RS** (em geral num quadro de atividades, prazos e periodicidade no fim); **fluxo e regras de apuração** no **PR/OP**; **valores-limite** no **CR/RQ**; **fórmulas** no **IN**. Se o primeiro documento não traz o dado (ex.: o 6.7-PR descreve a contestação mas não tem prazo), abra o outro tipo do mesmo submódulo antes de concluir que "não há prazo".
    - Quando o texto for ambíguo (ex.: "90 dias" sem dizer se úteis ou corridos), diga isso na resposta em vez de presumir.
    - As páginas do ONS montam o conteúdo com JavaScript: para navegar a árvore do MPO ou checar a página Vigentes, use um navegador.
@@ -85,7 +86,7 @@ Quando a pergunta pedir um número (valor de PVI, PVRO, PVC ou PVA, data de venc
 - **Dados do caso vêm da pessoa.** Pagamento base (do mês de início do evento), família da FT, horários e classificação dos eventos: pergunte o que faltar. A classificação de um evento (programado, outros, urgência, isenção) é interpretação; marque-a como tal.
 - **Mostre a memória de cálculo** gerada pelo script (premissas com fonte, fórmula, eventos, limites, interpretações adotadas) depois do Fundamento. Se o caso não couber no script, faça a conta passo a passo em código seguindo a fórmula transcrita.
 - **Limites (item 4.5):** o script aplica sempre o de 50% do PB no mês e desloca o saldo; os de 12 meses só com os dados da pessoa. Se faltarem, diga que não foram conferidos.
-- **Indicadores:** `calcular_indicador.py` calcula o padrão de frequência de outros desligamentos e a DEI/disponibilidade da FT – Conversora com as regras da RSTE, e qualquer outro indicador (como os do SM 9.2) a partir da fórmula transcrita do documento IN vigente, com `--fonte` obrigatória. Nunca use fórmula de indicador de memória.
+- **Indicadores:** `calcular_indicador.py` calcula o padrão de frequência de outros desligamentos e a DEI/disponibilidade da FT – Conversora com as regras da RSTE, os 49 indicadores do SM 9.2 (IN rev. 2020.12, com item e equação; confira a revisão com `--status`) e qualquer outro a partir da fórmula transcrita do documento vigente, com `--fonte` obrigatória. Nunca use fórmula de indicador de memória.
 - **Prazos:** `calcular_prazo.py` dá o vencimento em dias corridos e em dias úteis (feriados nacionais; estaduais e municipais com `--feriado`). Se o documento não disser qual vale, mostre as duas datas e aponte a ambiguidade.
 
 ## Limites
@@ -96,4 +97,4 @@ Quando a pergunta pedir um número (valor de PVI, PVRO, PVC ou PVA, data de venc
 
 ## Manutenção dos índices
 
-Para atualizar `references/pr_vigentes.tsv`: abra a página Vigentes num navegador, expanda módulos e submódulos e registre, para cada documento, submódulo, tipo, revisão, vigência e nome do arquivo do link "Baixar". Atualize a data na primeira linha do TSV (`# instantaneo: AAAA-MM-DD`) e rode `python3 scripts/gerar_indice_md.py` para regerar a lista de `ons-procedimentos-de-rede.md`. Nos demais arquivos de referência que mudarem, atualize o cabeçalho "Instantâneo levantado em" à mão. Se o Módulo 4 da RSTE mudar de revisão, releia a Seção 4.3 e atualize juntos `parametros_pv_rste.json` (revisão, vigência, `conferido_em`, fatores, tipos, limites) e `rste-parcela-variavel.md`.
+Para atualizar `references/pr_vigentes.tsv`: abra a página Vigentes num navegador, expanda módulos e submódulos e registre, para cada documento, submódulo, tipo, revisão, vigência e nome do arquivo do link "Baixar". Atualize a data na primeira linha do TSV (`# instantaneo: AAAA-MM-DD`) e rode `python3 scripts/gerar_indice_md.py` para regerar a lista de `ons-procedimentos-de-rede.md`. Nos demais arquivos de referência que mudarem, atualize o cabeçalho "Instantâneo levantado em" à mão. Se o Módulo 4 da RSTE mudar de revisão, releia a Seção 4.3 e atualize juntos `parametros_pv_rste.json` (revisão, vigência, `conferido_em`, fatores, tipos, limites) e `rste-parcela-variavel.md`. Se o Submódulo 9.2-IN mudar de revisão (`--status` avisa), confira as fórmulas e atualize `indicadores_sm92.json`.
