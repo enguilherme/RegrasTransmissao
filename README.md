@@ -1,10 +1,12 @@
 # regulacao-transmissao-aneel-ons
 
-Skill do Claude que responde perguntas sobre a regulação da transmissão de energia elétrica no Brasil, usando **somente a versão vigente** de quatro acervos oficiais:
+Skill do Claude que responde perguntas sobre a regulação da transmissão de energia elétrica no Brasil, usando **somente a versão vigente** de seis acervos oficiais:
 
 | Acervo | Fonte oficial |
 |---|---|
 | ANEEL — Regras dos Serviços de Transmissão (RSTE, REN 905/2020) | https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/regras-de-transmissao |
+| ANEEL — Procedimentos de Regulação Tarifária (Proret) | https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/proret |
+| ANEEL — Procedimentos dos Programas de Eficiência Energética e de P&D (PROPEE e PROPDI) | https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/procedimentos-ee-ped |
 | ONS — Procedimentos de Rede vigentes | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/vigentes |
 | ONS — Manual de Procedimentos da Operação (MPO) | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/mpo |
 | ONS — Referências (casos de referência) | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/referencias |
@@ -16,13 +18,13 @@ Skill do Claude que responde perguntas sobre a regulação da transmissão de en
 Quando você faz uma pergunta regulatória ou operativa, a skill segue um fluxo fixo:
 
 1. **Classifica a pergunta** e escolhe os documentos pelo mapa de temas (por exemplo, Parcela Variável → RSTE Módulo 4 + Submódulo 6.7 + Submódulo 8.3).
-2. **Confirma a vigência**: para os Procedimentos de Rede, o script `resolver_vigente.py` escolhe a revisão já vigente de cada tipo de documento (RS, OP, PR, CR, RQ, IN…), marca as revisões programadas e superadas e avisa quando o índice tem mais de 60 dias.
+2. **Confirma a vigência**: para os Procedimentos de Rede, o script `resolver_vigente.py` escolhe a revisão já vigente de cada tipo de documento (RS, OP, PR, CR, RQ, IN…), marca as revisões programadas e superadas e avisa quando o índice tem mais de 60 dias. Para o Proret, `--proret` mostra a versão vigente de cada submódulo, o ato que a aprovou e as versões já anunciadas para data futura (ex.: Fator X a partir de 01/01/2027).
 3. **Lê o texto vigente** no PDF oficial, em vez de responder de memória.
-4. **Resolve conflitos pela hierarquia**: RSTE (ANEEL) > Procedimentos de Rede > MPO > Referências.
+4. **Resolve conflitos pela hierarquia**: ANEEL (RSTE, Proret, PROPEE/PROPDI) > Procedimentos de Rede > MPO > Referências.
 5. **Responde com citação verificável**: resposta direta, depois o fundamento com acervo, documento, tipo, revisão, data de vigência e item, com um trecho curto entre aspas e o link do PDF lido.
 6. **Calcula quando a pergunta pede um número**: Parcela Variável (PVI, PVRO, PVC e PVA) com memória de cálculo, vencimento de prazos em dias corridos e úteis, e indicadores (padrão de frequência de outros desligamentos, disponibilidade da FT – Conversora e os 49 indicadores do Submódulo 9.2 do ONS, com item e equação). Na PV, usa os fatores Ko e Kp do Anexo I e as regras da Seção 4.3 do Módulo 4 da RSTE (rev02, conferida no PDF), cada um com o seu item; para concessões com fatores próprios no contrato, aceita os fatores informados com a fonte.
 
-Ela se recusa a usar fontes fora desses quatro acervos. Se a resposta depender de outro documento (contrato de concessão, despacho, nota técnica, versão histórica), ela avisa e diz qual documento seria necessário.
+Ela se recusa a usar fontes fora desses seis acervos. Se a resposta depender de outro documento (contrato de concessão, resolução homologatória, nota técnica, versão histórica), ela avisa e diz qual documento seria necessário.
 
 ## Conteúdo
 
@@ -31,6 +33,9 @@ regulacao-transmissao-aneel-ons/
 ├── SKILL.md                         # instruções da skill (fluxo, formato, limites)
 ├── references/
 │   ├── aneel-rste.md                # módulos da RSTE: revisão, REN, vigência e seções
+│   ├── aneel-proret.md              # Proret: módulos, mudanças programadas, o que interessa à transmissão, acesso
+│   ├── proret_vigentes.tsv          # Proret: versão vigente, ato, situação e links de cada submódulo
+│   ├── aneel-propee-propdi.md       # PROPEE e PROPDI: normas de aprovação e como obter o texto
 │   ├── rste-parcela-variavel.md     # Mód. 4, Seção 4.3 (PV) resumida item a item
 │   ├── parametros_pv_rste.json      # Ko/Kp do Anexo I, tipos de evento, limites e isenções (usado pela calculadora)
 │   ├── indicadores_sm92.json        # fórmulas do SM 9.2-IN (rev. 2020.12) com item e equação
@@ -42,10 +47,11 @@ regulacao-transmissao-aneel-ons/
 │   ├── mapa-temas.md                # tema → documentos
 │   └── calculos.md                  # como calcular PV, prazos e indicadores
 ├── scripts/
-│   ├── resolver_vigente.py          # revisão vigente, busca por tema/título, idade dos índices
+│   ├── resolver_vigente.py          # revisão vigente (PR e Proret), busca por tema/título, idade dos índices
 │   ├── calcular_pv.py               # Parcela Variável (PVI, PVRO, PVC, PVA) com memória de cálculo
 │   ├── calcular_indicador.py        # frequência, conversora, Módulo 9 do ONS, GIE, VTCD, fórmula
 │   ├── calcular_prazo.py            # vencimento em dias corridos e úteis
+│   ├── atualizar_proret.py          # confere ou regera o índice do Proret a partir da página da ANEEL
 │   └── gerar_indice_md.py           # regera a lista do .md a partir do TSV
 └── evals/                           # casos de teste da skill (não precisam ir no .zip)
 tests/
@@ -107,6 +113,8 @@ Na conversa, basta perguntar: a skill escolhe e roda os scripts sozinha. Os coma
 | Documentos de um assunto | `python3 scripts/resolver_vigente.py --tema "parcela variável"` | "Onde está a regra de PV?" |
 | Revisão vigente de submódulo | `python3 scripts/resolver_vigente.py 6.7` | "Qual a revisão vigente do 6.7?" |
 | Busca pelo título | `python3 scripts/resolver_vigente.py --busca proteção` | "Qual submódulo trata de proteção?" |
+| Versão vigente de submódulo do Proret | `python3 scripts/resolver_vigente.py --proret 9.3` | "Qual versão do Proret rege o reajuste da RAP?" |
+| Busca no Proret pelo título | `python3 scripts/resolver_vigente.py --proret --busca TUST` | "Onde o Proret trata da TUST?" |
 | Idade dos índices | `python3 scripts/resolver_vigente.py --status` | "Os índices da skill estão atualizados?" |
 | Regras de PV da RSTE (famílias, Ko/Kp, tipos, limites) | `python3 scripts/calcular_pv.py --regras LT-500kV` | "Quais os fatores Ko e Kp de uma LT 500 kV?" |
 | Cálculo de PVI/PVRO/PVC | `python3 scripts/calcular_pv.py --rste LT-500kV --pb 850000 --mes 2026-11 --evento "outros,390"` | "Calcule a PVI deste desligamento…" |
@@ -121,16 +129,19 @@ Na conversa, basta perguntar: a skill escolhe e roda os scripts sozinha. Os coma
 | Vencimento de prazo | `python3 scripts/calcular_prazo.py 2027-01-05 90` | "Até quando vai o prazo de 90 dias?" |
 | Lista de feriados | `python3 scripts/calcular_prazo.py --feriados 2027` | "Quais feriados entram na contagem?" |
 | Atualizar a lista de submódulos | `python3 scripts/gerar_indice_md.py` | (manutenção) |
+| Conferir o índice do Proret com a página da ANEEL | `python3 scripts/atualizar_proret.py --baixar --check` | (manutenção) |
 | Rodar os testes | `python3 -m unittest discover -s tests -v` (na raiz) | (manutenção) |
 
 ### 1. Documentos de um assunto (`--tema`)
 
-Procura o assunto no mapa de temas e mostra os documentos da ANEEL, do ONS e do MPO, já com a revisão vigente de cada submódulo citado.
+Procura o assunto no mapa de temas e mostra os documentos da ANEEL, do ONS e do MPO, já com a revisão vigente de cada submódulo citado (Procedimentos de Rede e Proret).
 
 ```bash
 python3 scripts/resolver_vigente.py --tema "parcela variável"
 python3 scripts/resolver_vigente.py --tema recomposição
 python3 scripts/resolver_vigente.py --tema "termo de liberação"
+python3 scripts/resolver_vigente.py --tema "receita anual permitida"   # Proret 9.1, 9.2, 9.3 e 10.4
+python3 scripts/resolver_vigente.py --tema "eficiência energética"     # PROPEE, PROPDI e Proret 5.6
 ```
 
 ### 2. Revisão vigente (`resolver_vigente.py`)
@@ -146,9 +157,18 @@ python3 scripts/resolver_vigente.py 8.3 --data 2026-12-01   # vigência em outra
 python3 scripts/resolver_vigente.py --busca proteção  # procura no título (ignora acentos)
 ```
 
+No Proret, a página da ANEEL marca a "versão vigente" de cada submódulo sem a data de início; o ato sai do nome do arquivo (ex.: `adsp20253606` = Despacho nº 3.606/2025). Versões anunciadas para data futura aparecem como programadas e passam a vigentes na data. Submódulos com sufixo "A" (2.5 A…) entram junto do número.
+
+```bash
+python3 scripts/resolver_vigente.py --proret 9.3                      # reajuste anual da RAP de transmissão
+python3 scripts/resolver_vigente.py --proret 9                        # Módulo 9 inteiro (transmissão)
+python3 scripts/resolver_vigente.py --proret 2.5 --data 2027-01-01    # Fator X: v5.0 vigente, v4.1 superada
+python3 scripts/resolver_vigente.py --proret --busca "custo de capital"
+```
+
 ### 3. Idade dos índices (`--status`)
 
-Mostra a data de levantamento de cada índice (Procedimentos de Rede, RSTE, MPO e Referências) e avisa com "ATENÇÃO" os que passaram de 60 dias.
+Mostra a data de levantamento de cada índice (Procedimentos de Rede, RSTE, Proret, PROPEE/PROPDI, MPO e Referências), as versões programadas do Proret e avisa com "ATENÇÃO" os que passaram de 60 dias.
 
 ```bash
 python3 scripts/resolver_vigente.py --status
@@ -313,14 +333,18 @@ A regra de contagem (úteis ou corridos, marco inicial, prorrogação) vem do do
 ```bash
 python3 scripts/gerar_indice_md.py           # regera a lista de ons-procedimentos-de-rede.md a partir do TSV
 python3 scripts/gerar_indice_md.py --check   # só confere se o .md está em dia
+python3 scripts/atualizar_proret.py --baixar --check     # confere proret_vigentes.tsv com a página da ANEEL
+python3 scripts/atualizar_proret.py --baixar             # regrava o TSV (confira o git diff)
+python3 scripts/atualizar_proret.py pagina.html          # a partir da página salva no navegador
 ```
 
 ## Limites
 
 - **Só a versão vigente.** A skill não responde sobre regras históricas. Para isso, consulte a página "Histórico" do ONS ou a pasta "Todas as versões" da ANEEL.
-- **Índices com data.** Os índices são um retrato de **20/12/2026**. Depois de 60 dias, o script avisa e a skill volta às páginas oficiais para conferir a vigência antes de citar. Documentos do MPO são sempre conferidos na hora.
-- **Só os quatro acervos.** Contratos de concessão, despachos, notas técnicas e outras resoluções ficam fora. Valores como a RAP de uma concessão não estão nos acervos.
-- **Não lê o que não consegue abrir.** Se não conseguir abrir um PDF da ANEEL, a skill não cita o item e pede o arquivo.
+- **Índices com data.** Os índices são um retrato de **20/12/2026** (Proret e PROPEE/PROPDI: **21/12/2026**). Depois de 60 dias, o script avisa e a skill volta às páginas oficiais para conferir a vigência antes de citar. Documentos do MPO são sempre conferidos na hora.
+- **Só os seis acervos.** Contratos de concessão, resoluções homologatórias, notas técnicas e outras resoluções ficam fora (os atos que a página de um acervo lista junto do documento, como o despacho do WACC no Proret, contam como parte dele). Valores como a RAP de uma concessão não estão nos acervos: o Proret traz a metodologia, não o valor.
+- **PROPEE e PROPDI sem texto embutido.** A página da ANEEL só indica as resoluções de aprovação (REN 920/2021 e REN 1.045/2022); o link do Diário Oficial está quebrado e o outro é de terceiros. Para responder sobre o conteúdo, a skill pede o PDF.
+- **Não lê o que não consegue abrir.** Os PDFs da RSTE e do Proret ficam em `git.aneel.gov.br`, que costuma bloquear acesso automatizado. Se não conseguir abrir, a skill não cita o item e pede o arquivo.
 - **Ambiguidades.** Quando o texto é ambíguo (por exemplo, "90 dias" sem dizer se úteis ou corridos), a skill aponta a dúvida em vez de presumir.
 - **Não é parecer jurídico.** Em disputa formal (contestação de PV, impugnação, recurso à ANEEL), valide com o jurídico ou o regulatório da sua empresa.
 
@@ -329,8 +353,9 @@ python3 scripts/gerar_indice_md.py --check   # só confere se o .md está em dia
 1. Abra a página de Procedimentos de Rede vigentes num navegador, expanda módulos e submódulos e registre, para cada documento: submódulo, tipo, revisão, vigência e link do botão "Baixar".
 2. Atualize `references/pr_vigentes.tsv`, que é a única fonte de revisão, vigência e link, e a data na primeira linha dele (`# instantaneo: AAAA-MM-DD`). Se abrir o TSV numa planilha, preserve essa linha.
 3. Rode `python3 regulacao-transmissao-aneel-ons/scripts/gerar_indice_md.py` para regerar a lista de `ons-procedimentos-de-rede.md`. Se surgir um módulo novo, acrescente o nome dele em `MODULOS` no script.
-4. Atualize os outros arquivos de referência que mudaram e a linha "Instantâneo levantado em" no topo de cada um.
-5. Rode os testes (abaixo) e registre a mudança no `CHANGELOG.md`.
+4. Proret: rode `python3 regulacao-transmissao-aneel-ons/scripts/atualizar_proret.py --baixar --check`; se acusar diferença, rode sem `--check`, confira o diff de `proret_vigentes.tsv` e atualize em `aneel-proret.md` o cabeçalho, a lista de módulos e as mudanças programadas. PROPEE/PROPDI: reabra a página e confira as normas indicadas em `aneel-propee-propdi.md`.
+5. Atualize os outros arquivos de referência que mudaram e a linha "Instantâneo levantado em" no topo de cada um.
+6. Rode os testes (abaixo) e registre a mudança no `CHANGELOG.md`.
 
 ## Testes
 
@@ -340,12 +365,13 @@ python3 scripts/gerar_indice_md.py --check   # só confere se o .md está em dia
 python3 -m unittest discover -s tests -v
 ```
 
-São 89 testes. Conferem:
-- o `resolver_vigente.py`: revisão vigente, programada e superada; busca; `--tema`, `--status` e `--vigentes`; datas inválidas; aviso de índice velho;
+São 106 testes. Conferem:
+- o `resolver_vigente.py`: revisão vigente, programada e superada; busca; `--tema`, `--status` e `--vigentes`; datas inválidas; aviso de índice velho; `--proret` (Módulo 9, Fator X antes e depois de 01/01/2027, sufixo "A", busca, data anterior ao instantâneo) e o tema que resolve submódulos do Proret;
+- o `atualizar_proret.py` sobre uma página de exemplo: versão vigente, ato pelo nome do arquivo, versão programada, outros atos, cancelado e revogado;
 - as calculadoras, com resultados conferidos à mão: fatores do Anexo I da RSTE, tipos especiais (urgência, atraso, devolução antecipada), PVC com adicional, PVA, limites do item 4.5 com saldo deslocado, fatores próprios com fonte, faixas por evento e acumuladas no mês, evento na virada do mês, eventos excluídos, recusa sem fonte, padrão de frequência (janela, tipos que contam e não contam), DEI e disponibilidade da conversora, indicadores do SM 9.2 (ponderações por potência e extensão, ano bissexto), indicadores dos SM 9.1 e 9.3 a 9.7 (um ou mais por submódulo, faixas do CIPER e do SM, patamar do SEPERACM, minutos e dias do mês, dados incoerentes recusados), GIE (visões SIN e Estado, limites das faixas, feriado, capital), classificação de VTCD, avaliação segura de fórmulas, dias úteis com feriados e Páscoa;
-- a consistência dos índices: campos do TSV, lista do `.md` em dia com o TSV, submódulos citados no mapa de temas, exemplo do `SKILL.md`.
+- a consistência dos índices: campos do TSV, lista do `.md` em dia com o TSV, ato do Proret igual ao do nome do arquivo e uma versão vigente por submódulo, submódulos citados no mapa de temas, exemplo do `SKILL.md`.
 
-**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 19 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos, PVA, padrão de frequência, TDFFLT, GIE, SEPERACM do ERAC e vencimento de prazo. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação) e, nos casos de PV, os itens e valores conferidos na Seção 4.3 do Módulo 4 (rev02).
+**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 21 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos, PVA, padrão de frequência, TDFFLT, GIE, SEPERACM do ERAC, vencimento de prazo, versão do Proret para o reajuste da RAP e pergunta de PROPDI sem o texto disponível. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação) e, nos casos de PV, os itens e valores conferidos na Seção 4.3 do Módulo 4 (rev02).
 
 Com o Claude Code, rode a partir da pasta da skill:
 
@@ -354,7 +380,7 @@ cd regulacao-transmissao-aneel-ons
 claude plugin eval . --allow-tools Bash,WebFetch
 ```
 
-São execuções reais do modelo (cobradas) e precisam de acesso a `ons.org.br`. Alguns casos dependem da data: `glossario-transicao-revisao` e `revisao-vigente-8-3` supõem o índice de 20/12/2026; atualize-os junto com o índice.
+São execuções reais do modelo (cobradas) e precisam de acesso a `ons.org.br`. Alguns casos dependem da data: `glossario-transicao-revisao` e `revisao-vigente-8-3` supõem o índice de 20/12/2026 e `proret-reajuste-rap-vigente` o do Proret de 21/12/2026; atualize-os junto com o índice.
 
 Contribuições são bem-vindas por issue ou pull request, sempre com o link do documento oficial que justifica a mudança.
 

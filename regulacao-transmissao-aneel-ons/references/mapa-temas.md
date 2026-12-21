@@ -2,7 +2,7 @@
 
 Use para decidir **onde abrir primeiro**. Quase toda pergunta de transmissão cruza dois níveis: a regra da ANEEL (o que é devido/descontado e por quê) e o procedimento do ONS (como se apura, se programa ou se opera). Abra os dois quando a pergunta tocar dinheiro, prazo ou responsabilidade.
 
-| Tema da pergunta | ANEEL (RSTE) | ONS — Procedimentos de Rede | ONS — MPO / Referências |
+| Tema da pergunta | ANEEL (RSTE; Proret; PROPEE/PROPDI) | ONS — Procedimentos de Rede | ONS — MPO / Referências |
 |---|---|---|---|
 | Definição de termo (função de transmissão, pagamento base, desligamento programado, outros desligamentos, intervenção de urgência, reforço, melhoria…) | Mód. 1, Seção 1.1 | SM 1.2 (glossário do ONS) | — |
 | Parcela Variável (PVI, PVRO), indisponibilidade, restrição operativa, fatores Ko/Kp, limites, isenções | Mód. 4, Seção 4.3 (itens 4.2 a 4.5, 5, 6 e Anexo I; resumo em `rste-parcela-variavel.md`) | SM 6.7 (apuração de indisponibilidade/restrição/sobrecarga); SM 8.3 (apuração mensal de encargos) | Rotinas de pós-operação (MPO 4.3) |
@@ -27,8 +27,8 @@ Use para decidir **onde abrir primeiro**. Quase toda pergunta de transmissão cr
 | Integração de nova instalação, Termo de Liberação, comissionamento, operação em teste | Mód. 3, Seção 3.2 (critérios de entrada em operação); Mód. 5 (conexão) | SM 7.1; 7.3; 7.4; 7.15; 7.16 | — |
 | Classificação Rede Básica / DIT / ICG | Mód. 2, Seção 2.1 | SM 2.1 | — |
 | Acesso, CUST/CCT/CCI, MUST | Mód. 5 (Seções 5.1 a 5.4, conforme o acessante); Mód. 6, Seção 6.2 | SM 7.1; SM 8.1; SM 6.8 | — |
-| Encargos, AVD/AVC, EUST/TUST | Mód. 6, Seção 6.2 | SM 8.1; SM 8.3 | — |
-| Reforços e melhorias, PAR/PMI, compartilhamento de instalações | Mód. 3, Seção 3.1 | SM 3.2 | — |
+| Encargos, AVD/AVC, EUST/TUST | Mód. 6, Seção 6.2; Proret 9.4 (cálculo da TUST); Proret 10.5 (informações periódicas) | SM 8.1; SM 8.3 | — |
+| Reforços e melhorias, PAR/PMI, compartilhamento de instalações | Mód. 3, Seção 3.1; Proret 9.7 (receita de melhorias e reforços) | SM 3.2 | — |
 | Modernização / fim de vida útil | Mód. 3, Seção 3.1 | SM 3.2 | — |
 | Qualidade de energia (DFP, Pst/Plt, desequilíbrio K, DTHT, VTCD) | — | SM 2.9; 6.15; 7.8; 9.7 | — |
 | Medição para faturamento (SMF) | Mód. 6, Seção 6.3 (equipamentos de medição) | SM 2.14; 6.16; 6.17; 7.11 | — |
@@ -38,5 +38,10 @@ Use para decidir **onde abrir primeiro**. Quase toda pergunta de transmissão cr
 | Base de dados das instalações (BDIT), dados para a ANEEL | Mód. 6, Seção 6.4 | — | — |
 | Não conformidade com Procedimentos de Rede, impugnação | — | SM 1.3 | — |
 | Confiabilidade da Rede Básica (CCAT, CCAL, DTRP, RMAL, CIPER, SM, FREQ, DREQ, ENS, GIE, COSEP) | — | SM 9.1; SM 5.13 (rotina de coleta); SM 6.1 (BISE) | — |
+| Receita Anual Permitida (RAP): revisão periódica, reajuste anual, WACC, base de remuneração | Proret 9.1 (concessões de transmissão; WACC pelo Despacho nº 1.567/2026); Proret 9.2 (licitadas); Proret 9.3 (reajuste); Proret 10.4 (ritos do reajuste). O valor da RAP de cada concessão sai em ato próprio da ANEEL | — | — |
+| Preço-teto da RAP em leilão de transmissão | Proret 9.8 | — | — |
+| Tarifas e revisão/reajuste das distribuidoras, custos de transmissão na tarifa, encargos de conexão | Proret 2.1 a 2.9 (revisão); Proret 3.1 a 3.4 (reajuste; 3.3 = custos de transmissão); Proret 6.3 (encargos de conexão A1); Proret 7.1 a 7.4 (estrutura tarifária) | — | — |
+| Encargos setoriais (CDE, CCC, Proinfa, ESS/EER, TFSEE, CFURH) | Proret 5.1 a 5.9 | — | — |
+| P&D (PDI) e eficiência energética: obrigação de investimento, projetos, encargo na tarifa | PROPDI (REN nº 1.045/2022); PROPEE (REN nº 920/2021); Proret 5.6 | — | — |
 
 Se o tema não estiver aqui, procure pelo título em `ons-procedimentos-de-rede.md` (ou `python3 scripts/resolver_vigente.py --busca <termo>`) e pela árvore do MPO em `ons-mpo.md`.

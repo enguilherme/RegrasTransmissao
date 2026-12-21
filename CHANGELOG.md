@@ -13,10 +13,17 @@
   - `formula`: qualquer outro indicador a partir da fórmula transcrita do documento vigente, com avaliação segura da expressão e fonte obrigatória.
 - Regras dos indicadores da RSTE em `parametros_pv_rste.json` (bloco `indicadores`).
 - `resolver_vigente.py --status` confere se as fórmulas do Módulo 9 (9.1 a 9.7) ainda são das revisões vigentes no índice.
-- 27 testes e 4 evals (`indicador-padrao-frequencia`, `indicador-tdfflt-calculo`, `indicador-gie-classificacao`, `indicador-seperacm-erac`); critério novo em `tdfflt-submodulo-9-2`.
+- Dois acervos novos da ANEEL:
+  - **Proret** (Procedimentos de Regulação Tarifária): `references/proret_vigentes.tsv` com versão vigente, ato (deduzido do nome do arquivo), situação (vigente, programada, prevista, cancelada, revogada, incorporada), links e outros atos de cada submódulo, levantado em 21/12/2026; `references/aneel-proret.md` com módulos, mudanças programadas para 01/01/2027 (2.5, 2.5 A, 2.7 e 2.7 A), o que interessa à transmissão (Módulo 9: revisão e reajuste da RAP, TUST, melhorias e reforços, preço-teto) e como obter o texto;
+  - **PROPEE e PROPDI** (Procedimentos dos Programas de Eficiência Energética e de P&D): `references/aneel-propee-propdi.md` com as normas de aprovação indicadas pela ANEEL (REN 920/2021 e REN 1.045/2022), a situação dos links e o protocolo para obter o texto.
+- `resolver_vigente.py --proret <submódulo | módulo>` e `--proret --busca`: versão vigente e programada por data, sufixo "A", aviso para data anterior ao instantâneo; `--tema` resolve as referências "Proret x.y" do mapa; `--status` inclui os índices novos e lista as versões programadas do Proret.
+- `scripts/atualizar_proret.py`: confere (`--check`) ou regera o índice do Proret a partir da página da ANEEL, baixada (`--baixar`) ou salva no navegador.
+- Mapa de temas com a coluna ANEEL (RSTE; Proret; PROPEE/PROPDI) e temas novos: RAP, preço-teto, distribuidoras, encargos setoriais, P&D e eficiência energética.
+- 27 testes e 4 evals (`indicador-padrao-frequencia`, `indicador-tdfflt-calculo`, `indicador-gie-classificacao`, `indicador-seperacm-erac`); critério novo em `tdfflt-submodulo-9-2`. Para os acervos novos, 17 testes e 2 evals (`proret-reajuste-rap-vigente`, `propdi-sem-texto`).
 
 ### Alterado
-- `SKILL.md`, `calculos.md`, `mapa-temas.md` e README com os comandos de indicadores.
+- `SKILL.md`, `calculos.md`, `mapa-temas.md` e README com os comandos de indicadores e os seis acervos.
+- Eval `fora-do-escopo-valor-rap`: o valor da RAP está no contrato ou na resolução homologatória; o Proret traz só a metodologia.
 - O avaliador de expressões opera com listas posição a posição no `modulo9`; no `formula`, listas continuam exigindo `sum`, `min`, `max` ou `len`.
 
 ## [1.2.0] - 2026-12-21

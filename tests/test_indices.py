@@ -17,10 +17,15 @@ SKILL = RAIZ / "regulacao-transmissao-aneel-ons"
 SCRIPTS = SKILL / "scripts"
 RESOLVER = SCRIPTS / "resolver_vigente.py"
 GERADOR = SCRIPTS / "gerar_indice_md.py"
+ATUALIZAR_PRORET = SCRIPTS / "atualizar_proret.py"
 
 spec = importlib.util.spec_from_file_location("resolver_vigente", RESOLVER)
 resolver = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(resolver)
+
+spec = importlib.util.spec_from_file_location("atualizar_proret", ATUALIZAR_PRORET)
+atualizar = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(atualizar)
 
 TIPOS = {"RS", "OP", "PR", "DF", "MT", "CR", "RQ", "IN"}
 
@@ -81,6 +86,158 @@ class TesteResolver(unittest.TestCase):
 
     def test_saida_mostra_data_do_instantaneo(self):
         self.assertRegex(rodar("6.7").stdout, r"instantâneo de \d{2}/\d{2}/\d{4}")
+
+
+def bloco_proret(saida: str, sub: str, versao: str) -> str:
+    """Linha 'versão … | … | situação' de um submódulo do Proret na saída do script."""
+    m = re.search(rf"^Proret Submódulo {re.escape(sub)} — .*\n.*\n  (versão {re.escape(versao)} \|.*)$", saida, re.M)
+    if not m:
+        raise AssertionError(f"Proret {sub} v{versao} não aparece na saída:\n{saida}")
+    return m.group(1)
+
+
+class TesteProret(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows, cls.instantaneo = resolver.load(resolver.PRORET_TSV)
+
+    def test_tsv_tem_instantaneo_e_campos_validos(self):
+        self.assertIsNotNone(self.instantaneo)
+        situacoes = {"vigente", "programada", "previsto", "cancelado", "revogado", "incorporado"}
+        for r in self.rows:
+            with self.subTest(sub=r["sub"], versao=r["versao"]):
+                self.assertRegex(r["sub"], r"^\d{1,2}\.\d{1,2}A?$")
+                self.assertIn(r["situacao"], situacoes)
+                if r["situacao"] in ("vigente", "programada"):
+                    self.assertRegex(r["versao"], r"^\d+\.\d+C?$")
+                    self.assertRegex(r["ato"], r"^(REN|Despacho) nº [\d.]+/\d{4}$")
+                if r["situacao"] == "programada":
+                    resolver.parse_date(r["vigencia"])
+                if r["situacao"] == "vigente":
+                    self.assertTrue(r["url"].startswith("https://git.aneel.gov.br/"), r["url"])
+
+    def test_ato_bate_com_o_nome_do_arquivo(self):
+        for r in self.rows:
+            if r["url"]:
+                with self.subTest(sub=r["sub"]):
+                    self.assertEqual(atualizar.ato_do_arquivo(r["url"]), r["ato"])
+                    self.assertRegex(r["url"], rf"_[Vv]_?{re.escape(r['versao'])}_")
+
+    def test_um_vigente_por_submodulo(self):
+        vig = [r["sub"] for r in self.rows if r["situacao"] == "vigente"]
+        self.assertEqual(len(vig), len(set(vig)))
+
+    def test_casa_proret(self):
+        self.assertTrue(resolver.casa_proret("2.5A", "2.5"))
+        self.assertTrue(resolver.casa_proret("2.5", "2.5"))
+        self.assertFalse(resolver.casa_proret("2.5", "2.5A"))
+        self.assertFalse(resolver.casa_proret("2.10", "2.1"))
+        self.assertTrue(resolver.casa_proret("9.8", "9"))
+        self.assertFalse(resolver.casa_proret("10.4", "1"))
+
+    def test_transmissao_modulo_9(self):
+        out = rodar("--proret", "9", "--data", "2026-12-21").stdout
+        self.assertEqual(set(re.findall(r"^Proret Submódulo (\S+) —", out, re.M)), {f"9.{i}" for i in range(1, 9)})
+        self.assertIn("versão 1.2 | Despacho nº 3.606/2025", bloco_proret(out, "9.3", "1.2"))
+        self.assertTrue(bloco_proret(out, "9.1", "4.4").endswith("VIGENTE"))
+        self.assertIn("Despacho nº 1.567/2026", out)  # WACC
+        self.assertIn("situação na página: cancelado", out)  # 9.5 e 9.6
+
+    def test_fator_x_antes_e_depois_de_2027(self):
+        antes = rodar("--proret", "2.5", "--data", "2026-12-31").stdout
+        self.assertTrue(bloco_proret(antes, "2.5", "4.1").endswith("VIGENTE"))
+        self.assertTrue(bloco_proret(antes, "2.5", "5.0").endswith("programada"))
+        self.assertTrue(bloco_proret(antes, "2.5A", "4.0").endswith("programada"))
+        depois = rodar("--proret", "2.5", "--data", "2027-01-01").stdout
+        self.assertTrue(bloco_proret(depois, "2.5", "4.1").endswith("superada"))
+        self.assertIn("REN nº 1.148/2026 | vigência 01/01/2027 | VIGENTE", bloco_proret(depois, "2.5", "5.0"))
+        self.assertTrue(bloco_proret(depois, "2.5A", "4.0").endswith("VIGENTE"))
+
+    def test_data_anterior_ao_instantaneo_avisa(self):
+        self.assertIn("Data anterior ao instantâneo", rodar("--proret", "9.3", "--data", "2026-01-01").stdout)
+
+    def test_busca_proret(self):
+        out = rodar("--proret", "--busca", "TUST").stdout
+        self.assertIn("Proret Submódulo 9.4 —", out)
+        self.assertNotIn("SM ", out)  # não mistura com os Procedimentos de Rede
+
+    def test_proret_inexistente_sai_com_1(self):
+        self.assertEqual(rodar("--proret", "99.9").returncode, 1)
+
+    def test_tema_resolve_proret(self):
+        out = rodar("--tema", "receita anual permitida").stdout
+        for sub in ("9.1", "9.2", "9.3", "10.4"):
+            self.assertIn(f"Proret Submódulo {sub} —", out)
+        out = rodar("--tema", "eficiencia energetica").stdout
+        self.assertIn("PROPDI", out)
+        self.assertIn("Proret Submódulo 5.6 —", out)
+
+    def test_status_inclui_acervos_da_aneel(self):
+        out = rodar("--status").stdout
+        for nome in ("proret_vigentes.tsv", "aneel-proret.md", "aneel-propee-propdi.md"):
+            self.assertIn(nome, out)
+
+
+PAGINA_FICTICIA = """<html><body><script>var x = "<a>";</script>
+<p>Modificado em 15/12/2026</p>
+<h3>Módulo 9: Concessionárias de Transmissão</h3>
+<p>Submódulo 9.3 - Reajuste Tarifário Anual: <a href="https://git.aneel.gov.br/x/subm9.3/proret_submod_9.3_V_1.2_adsp20253606.pdf">versão vigente</a>
+ | <a href="https://git.aneel.gov.br/x/-/tree/main/subm9.3">todas as versões</a></p>
+<p>Outros atos decisórios:</p>
+<br/>- Parâmetros do WACC: <a href="https://leis.org/x">Despacho (DSP) nº 1.567/2026</a> |
+ <a href="https://git.aneel.gov.br/x/todas_DSP_9.3.pdf">todas as versões</a>
+<p>Submódulo 9.5 - Cálculo da TUST: cancelado</p>
+<h3>Módulo 2: Revisão Tarifária</h3>
+<p>Submódulo 2.5 A - Fator X: <a href="https://git.aneel.gov.br/x/subm2.5A/Proret_Submod_2.5A_V_3.1_aren20241091.pdf">versão vigente</a>
+ | <a href="https://git.aneel.gov.br/x/-/tree/main/subm2.5A">todas as versões</a> . OBS.: A versão 4.0 do Submódulo 2.5 A
+ terá vigência a partir de 1º/1/2027, de acordo com a REN 1148/2026. Até essa data, considerar a versão 3.1.</p>
+<p>Submódulo 2.10 - Rito Covid: <a href="https://git.aneel.gov.br/x/-/tree/main/subm2.10">todas as versões</a>
+ | OBS.: este Submódulo foi revogado pelo Despacho 3.312/2026 .</p>
+</body></html>"""
+
+
+class TesteAtualizarProret(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.linhas, cls.modificado = atualizar.extrair(atualizar.texto_com_links(PAGINA_FICTICIA))
+        cls.por = {(l["sub"], l["situacao"]): l for l in cls.linhas}
+
+    def test_modificado_em(self):
+        self.assertEqual(self.modificado, "15/12/2026")
+
+    def test_vigente_com_ato_e_outros_atos(self):
+        l = self.por[("9.3", "vigente")]
+        self.assertEqual((l["versao"], l["ato"], l["modulo"]), ("1.2", "Despacho nº 3.606/2025", "Concessionárias de Transmissão"))
+        self.assertTrue(l["pasta"].endswith("/subm9.3"))
+        self.assertIn("parâmetros do WACC — Despacho nº 1.567/2026 (todas as versões: https://git.aneel.gov.br/", l["notas"])
+        self.assertNotIn("leis.org", l["notas"])
+
+    def test_programada_e_situacoes(self):
+        l = self.por[("2.5A", "programada")]
+        self.assertEqual((l["versao"], l["ato"], l["vigencia"], l["url"]), ("4.0", "REN nº 1.148/2026", "01/01/2027", ""))
+        self.assertEqual(self.por[("2.5A", "vigente")]["versao"], "3.1")
+        self.assertIn(("9.5", "cancelado"), self.por)
+        self.assertEqual(self.por[("2.10", "revogado")]["notas"], "Revogado pelo Despacho nº 3.312/2026")
+
+    def test_ato_do_arquivo(self):
+        self.assertEqual(atualizar.ato_do_arquivo("x/Proret_Submod_2.1A_V_2.2_ren20251114.pdf"), "REN nº 1.114/2025")
+        self.assertEqual(atualizar.ato_do_arquivo("x/proret_submod_9.1_V_4.4_aren20241096.pdf"), "REN nº 1.096/2024")
+        self.assertEqual(atualizar.ato_do_arquivo("x/sem_ato.pdf"), "")
+
+    def test_escrever_gera_tsv_que_o_resolver_le(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            caminho = pathlib.Path(d) / "p.tsv"
+            caminho.write_text(atualizar.escrever(self.linhas, self.modificado, dt.date(2026, 12, 21)), encoding="utf-8")
+            rows, inst = resolver.load(caminho)
+        self.assertEqual(inst, dt.date(2026, 12, 21))
+        self.assertEqual(len(rows), len(self.linhas))
+
+    def test_indice_versionado_em_dia_com_o_gerador(self):
+        """O TSV do repositório tem o formato que o gerador produz (mesmas colunas, cabeçalho)."""
+        texto = resolver.PRORET_TSV.read_text(encoding="utf-8")
+        self.assertIn("\t".join(atualizar.CAMPOS), texto)
+        self.assertTrue(texto.startswith("# instantaneo: "))
 
 
 class TesteAvisoInstantaneo(unittest.TestCase):
