@@ -1,0 +1,15 @@
+# Documentos oficiais baixados para consulta local: não versionar
+*.pdf
+*.zip
+*.skill
+
+# Arquivos intermediários de levantamento
+*_raw.tsv
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema
+.DS_Store
+Thumbs.db

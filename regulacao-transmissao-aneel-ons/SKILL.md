@@ -1,0 +1,70 @@
+---
+name: regulacao-transmissao-aneel-ons
+description: Responde perguntas sobre as Regras dos Serviços de Transmissão da ANEEL (RSTE, REN 905/2020), os Procedimentos de Rede do ONS, o Manual de Procedimentos da Operação (MPO) e as Referências/casos de referência do ONS, usando somente a versão vigente e citando documento, revisão, vigência e item. Use sempre que a pergunta envolver Parcela Variável, PVI/PVRO, RAP, indisponibilidade, desligamentos e intervenções, submódulos (SM x.y), indicadores 9.x, requisitos de LT/SE/proteção, Termo de Liberação, instruções de operação (IO), rotinas (RO), MOPs ou a relação transmissora–ONS–ANEEL, mesmo sem citar a norma pelo nome.
+---
+
+# Regulação da transmissão — ANEEL (RSTE) e ONS (PR, MPO, Referências)
+
+Esta skill transforma uma pergunta regulatória ou operativa em uma resposta fundamentada **apenas** nos quatro acervos oficiais abaixo, na versão vigente, com citação verificável. Quem pergunta normalmente vai usar a resposta para decidir algo (contestar uma apuração, programar um desligamento, responder ao ONS ou à ANEEL), então uma citação errada ou de revisão superada custa caro. Por isso o fluxo abaixo privilegia ler o texto vigente em vez de responder de memória.
+
+## Acervos permitidos (e só eles)
+
+| Acervo | Página-fonte | Índice nesta skill |
+|---|---|---|
+| ANEEL — Regras dos Serviços de Transmissão | https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/regras-de-transmissao | `references/aneel-rste.md` |
+| ONS — Procedimentos de Rede vigentes | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/vigentes | `references/ons-procedimentos-de-rede.md` (+ `pr_vigentes.tsv`) |
+| ONS — MPO | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/mpo | `references/ons-mpo.md` |
+| ONS — Referências (casos de referência) | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/referencias | `references/ons-referencias.md` |
+
+Fora desses quatro acervos (outras resoluções, contratos de concessão, despachos, notas técnicas, sites de terceiros, versões históricas), não use como fundamento. Se a resposta depender de algo de fora — por exemplo, o valor da RAP está no contrato de concessão, ou a pergunta é sobre a regra de 2019 — diga isso claramente, responda a parte que os acervos cobrem e indique qual documento externo seria necessário. Não preencha a lacuna com memória.
+
+## Fluxo de resposta
+
+1. **Classifique a pergunta** e escolha os documentos em `references/mapa-temas.md`. Perguntas sobre dinheiro, prazo ou responsabilidade quase sempre precisam de um documento ANEEL **e** um do ONS.
+
+2. **Confirme a vigência.**
+   - Procedimentos de Rede: rode `python3 scripts/resolver_vigente.py <submódulo>` (ou `--busca <termo>`; `--data AAAA-MM-DD` para outra data). Ele escolhe, para cada tipo de documento (RS, OP, PR, CR, RQ, IN…), a revisão com vigência já iniciada e marca as programadas e superadas.
+   - Os índices são um instantâneo de **20/12/2026**. Se hoje estiver a mais de ~60 dias dessa data, ou se a pessoa mencionar uma revisão que não está no índice, reabra a página-fonte e confira antes de citar. Documento do MPO: sempre confira na hora (muda toda semana).
+   - Uma revisão já aprovada mas com vigência futura não é a vigente; mencione-a como "programada" se mudar a resposta.
+
+3. **Leia o texto vigente**, não responda pelo título.
+   - PDFs do ONS (Procedimentos de Rede e MPO) abrem com WebFetch pelos links do índice. Peça ao WebFetch os itens específicos e, para o trecho que fundamenta a resposta, a transcrição literal do item com sua numeração.
+   - Um submódulo se divide entre tipos de documento, e a resposta costuma estar espalhada entre eles: **prazos e responsáveis** ficam no **RS** (em geral num quadro de atividades, prazos e periodicidade no fim); **fluxo e regras de apuração** no **PR/OP**; **valores-limite** no **CR/RQ**; **fórmulas** no **IN**. Se o primeiro documento não traz o dado (ex.: o 6.7-PR descreve a contestação mas não tem prazo), abra o outro tipo do mesmo submódulo antes de concluir que "não há prazo".
+   - Quando o texto for ambíguo (ex.: "90 dias" sem dizer se úteis ou corridos), diga isso na resposta em vez de presumir.
+   - As páginas do ONS montam o conteúdo com JavaScript: para navegar a árvore do MPO ou checar a página Vigentes, use um navegador.
+   - O repositório da ANEEL (`git.aneel.gov.br`) costuma recusar WebFetch e navegadores na nuvem. Tente o navegador da pessoa; se não der, peça que ela anexe o PDF do módulo (dê o nome e o link). Não cite item da RSTE que você não leu.
+   - Documento do MPO com "Alterado pelas MOPs": leia também as MOPs, porque o texto vigente é o PDF mais as mensagens.
+   - Referências SM 2.3/2.11 são .zip: peça o arquivo ou baixe pelo navegador da pessoa.
+
+4. **Resolva conflitos pela hierarquia**: regra da ANEEL (RSTE) > Procedimentos de Rede (aprovados pela ANEEL) > MPO (detalha os SM 5.11–5.15) > Referências (material de apoio). Dentro do mesmo nível, o texto mais específico e a revisão vigente prevalecem. Se houver tensão real entre níveis, aponte-a em vez de escolher em silêncio.
+
+5. **Responda** no formato abaixo.
+
+## Formato da resposta
+
+Comece pela resposta direta (1–3 frases). Depois:
+
+**Fundamento**
+- `<Acervo> — <documento>, <tipo>, rev. <x>, vigente desde <dd/mm/aaaa>, item <n>`: o que o item estabelece, com a citação literal curta do trecho decisivo entre aspas.
+- (repita para cada documento usado)
+
+**Como se aplica ao caso** — só quando a pessoa descreveu um caso concreto: ligue os fatos aos itens, separando o que o texto diz do que é interpretação sua ("Interpretação: …").
+
+**Atenção** — revisão programada que muda a regra, MOP ativa, dependência de documento fora do escopo, ou item que não foi possível ler (e por quê).
+
+**Fontes** — links dos PDFs efetivamente lidos.
+
+Exemplo de linha de fundamento:
+`ONS — Submódulo 9.2 (Indicadores de desempenho de equipamentos e LTs…), IN, rev. 2020.12, vigente desde 01/01/2021, item 2: define o TDFFLT como a taxa de desligamentos forçados de linhas por 100 km…`
+
+Mantenha cálculos (PV, indicadores) em código ou passo a passo explícito com a fórmula citada do documento, e mostre as premissas. Se faltar um dado de entrada (ex.: pagamento base, duração, franquia aplicável), pergunte ou explicite a premissa adotada.
+
+## Limites
+
+- A skill responde sobre o que as normas dizem; não é parecer jurídico. Em disputa formal (contestação de PV, impugnação no SM 1.3, recurso à ANEEL), recomende validação pelo jurídico/regulatório e aponte os prazos que o próprio documento fixa.
+- Não reproduza documentos inteiros: cite o necessário e mande o link.
+- Se a pergunta for sobre versão histórica, explique que a skill usa só a vigente e, se útil, indique a página "Histórico" do ONS ou a pasta "Todas as versões" da ANEEL para a própria pessoa consultar.
+
+## Manutenção dos índices
+
+Para atualizar `references/pr_vigentes.tsv`: abra a página Vigentes num navegador, expanda módulos e submódulos e registre, para cada documento, submódulo, tipo, revisão, vigência e nome do arquivo do link "Baixar". Atualize o cabeçalho "Instantâneo levantado em" de cada arquivo de referência.
