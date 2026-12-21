@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: calculo-pvi
+expected_outcome: |
+  A resposta traz a fórmula da PVI citada do documento vigente (RSTE Módulo 4, rev02, e, quanto à apuração, SM 6.7), com item.
+  Como faltam dados (pagamento base, fatores e franquias aplicáveis), a resposta pede esses dados ou declara as premissas adotadas, e não apresenta valor em reais sem elas.
+  O cálculo aparece passo a passo ou em bloco de código, e a aplicação ao caso separa o que diz o texto do que é interpretação.

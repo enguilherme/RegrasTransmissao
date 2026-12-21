@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: requisitos-protecao-lt
+expected_outcome: |
+  A resposta aponta o Submódulo 2.11 (RQ rev. 2024.05, vigente desde 01/06/2024) como fonte principal, menciona o SM 2.7 (RQ rev. 2026.04) para requisitos de LT
+  e as Referências SM 2.11 como material de apoio, subordinado ao submódulo, sem revisão nem vigência publicadas.

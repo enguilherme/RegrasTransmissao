@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: sigla-rap-perturbacao
+expected_outcome: |
+  Aqui RAP é o Relatório de Análise de Perturbação, não a Receita Anual Permitida. A resposta usa o SM 6.3 (PR e RS rev. 2021.06) e, se preciso, o SM 6.2,
+  com prazos citados por item e trecho literal.

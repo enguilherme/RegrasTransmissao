@@ -12,7 +12,7 @@ Esta skill transforma uma pergunta regulatória ou operativa em uma resposta fun
 | Acervo | Página-fonte | Índice nesta skill |
 |---|---|---|
 | ANEEL — Regras dos Serviços de Transmissão | https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/regras-de-transmissao | `references/aneel-rste.md` |
-| ONS — Procedimentos de Rede vigentes | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/vigentes | `references/ons-procedimentos-de-rede.md` (+ `pr_vigentes.tsv`) |
+| ONS — Procedimentos de Rede vigentes | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/vigentes | `references/ons-procedimentos-de-rede.md` (lista de submódulos); revisão, vigência e link via `scripts/resolver_vigente.py` |
 | ONS — MPO | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/mpo | `references/ons-mpo.md` |
 | ONS — Referências (casos de referência) | https://www.ons.org.br/paginas/sobre-o-ons/procedimentos-de-rede/referencias | `references/ons-referencias.md` |
 
@@ -21,10 +21,11 @@ Fora desses quatro acervos (outras resoluções, contratos de concessão, despac
 ## Fluxo de resposta
 
 1. **Classifique a pergunta** e escolha os documentos em `references/mapa-temas.md`. Perguntas sobre dinheiro, prazo ou responsabilidade quase sempre precisam de um documento ANEEL **e** um do ONS.
+   - Cuidado com siglas de dois sentidos. **RAP** pode ser a Receita Anual Permitida (RSTE Mód. 4; o valor está no contrato de concessão) ou o Relatório de Análise de Perturbação (SM 6.3). Decida pelo contexto ("desconto na RAP" × "emitir o RAP após a perturbação"); se o contexto não resolver, pergunte antes de abrir documentos.
 
 2. **Confirme a vigência.**
-   - Procedimentos de Rede: rode `python3 scripts/resolver_vigente.py <submódulo>` (ou `--busca <termo>`; `--data AAAA-MM-DD` para outra data). Ele escolhe, para cada tipo de documento (RS, OP, PR, CR, RQ, IN…), a revisão com vigência já iniciada e marca as programadas e superadas.
-   - Os índices são um instantâneo de **20/12/2026**. Se hoje estiver a mais de ~60 dias dessa data, ou se a pessoa mencionar uma revisão que não está no índice, reabra a página-fonte e confira antes de citar. Documento do MPO: sempre confira na hora (muda toda semana).
+   - Procedimentos de Rede: rode `python3 scripts/resolver_vigente.py <submódulo>` (ou `--busca <termo>`; `--data AAAA-MM-DD` para outra data). O caminho `scripts/` é relativo ao diretório desta skill: rode a partir dele ou use o caminho completo. O script escolhe, para cada tipo de documento (RS, OP, PR, CR, RQ, IN…), a revisão com vigência já iniciada e marca as programadas e superadas. Tire revisão, data de vigência e link da saída dele, não da memória.
+   - O script mostra a data do instantâneo e imprime uma linha começando com **"ATENÇÃO"** quando o índice passou de 60 dias: nesse caso, ou se a pessoa mencionar uma revisão que não aparece no índice, reabra a página-fonte e confira antes de citar. Os demais índices (RSTE, MPO, Referências) trazem a data no topo do arquivo; aplique a mesma regra. Documento do MPO: sempre confira na hora (muda toda semana).
    - Uma revisão já aprovada mas com vigência futura não é a vigente; mencione-a como "programada" se mudar a resposta.
 
 3. **Leia o texto vigente**, não responda pelo título.
@@ -67,4 +68,4 @@ Mantenha cálculos (PV, indicadores) em código ou passo a passo explícito com 
 
 ## Manutenção dos índices
 
-Para atualizar `references/pr_vigentes.tsv`: abra a página Vigentes num navegador, expanda módulos e submódulos e registre, para cada documento, submódulo, tipo, revisão, vigência e nome do arquivo do link "Baixar". Atualize o cabeçalho "Instantâneo levantado em" de cada arquivo de referência.
+Para atualizar `references/pr_vigentes.tsv`: abra a página Vigentes num navegador, expanda módulos e submódulos e registre, para cada documento, submódulo, tipo, revisão, vigência e nome do arquivo do link "Baixar". Atualize a data na primeira linha do TSV (`# instantaneo: AAAA-MM-DD`) e rode `python3 scripts/gerar_indice_md.py` para regerar a lista de `ons-procedimentos-de-rede.md`. Nos demais arquivos de referência que mudarem, atualize o cabeçalho "Instantâneo levantado em" à mão.

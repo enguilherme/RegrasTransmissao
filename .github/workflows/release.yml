@@ -1,0 +1,97 @@
+# Publica um release da skill quando uma tag v* (ex.: v1.1.0) é enviada.
+#
+# Para lançar uma versão:
+#   1. registre a versão no CHANGELOG.md (## [1.2.0] - AAAA-MM-DD) e mescle no main;
+#   2. git tag v1.2.0 origin/main && git push origin v1.2.0
+#
+# O job confere que a tag está no main e no CHANGELOG, roda os testes, gera o .zip
+# da skill (sem a pasta evals/) e cria o release com as notas da versão.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      SKILL: regulacao-transmissao-aneel-ons
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Conferir que a tag está no main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::A tag $GITHUB_REF_NAME não aponta para um commit do main. Mescle o PR antes de criar a tag."
+            exit 1
+          fi
+
+      - name: Conferir a versão no CHANGELOG
+        run: |
+          versao="${GITHUB_REF_NAME#v}"
+          if ! grep -q "^## \[$versao\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md não tem a seção '## [$versao]'."
+            exit 1
+          fi
+
+      - name: Testes
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 "$SKILL/scripts/gerar_indice_md.py" --check
+
+      - name: Gerar o .zip da skill
+        run: |
+          mkdir -p dist
+          git archive --format=zip -o "dist/$SKILL.zip" HEAD "$SKILL" ":(exclude)$SKILL/evals"
+          unzip -l "dist/$SKILL.zip"
+
+      - name: Montar as notas do release
+        run: |
+          versao="${GITHUB_REF_NAME#v}"
+          {
+            cat <<'TEXTO'
+          Skill do Claude para perguntas sobre a regulação da transmissão no Brasil (RSTE da ANEEL e Procedimentos de Rede, MPO e Referências do ONS), usando só a versão vigente e com citação verificável.
+
+          ## Instalação
+
+          Baixe `regulacao-transmissao-aneel-ons.zip` abaixo.
+
+          - **Claude (app ou web):** em Configurações, abra Skills, envie o `.zip` e ative a skill.
+          - **Claude Code:** descompacte e copie a pasta `regulacao-transmissao-aneel-ons/` para `~/.claude/skills/` (todos os projetos) ou `.claude/skills/` de um projeto.
+
+          Requer acesso à internet com leitura de páginas (WebFetch) e Python 3 (só biblioteca padrão). Veja o README para os limites.
+
+          TEXTO
+            echo "## Novidades da $versao"
+            # seção da versão no CHANGELOG, sem o título, até a próxima versão
+            awk -v v="$versao" '
+              $0 ~ "^## \\[" v "\\]" { dentro = 1; next }
+              dentro && /^## \[/ { exit }
+              dentro { print }
+            ' CHANGELOG.md
+            instantaneo=$(sed -n 's/^# instantaneo: \([0-9-]*\).*/\1/p' "$SKILL/references/pr_vigentes.tsv")
+            echo "Índice dos Procedimentos de Rede levantado em **$(date -d "$instantaneo" +%d/%m/%Y)**."
+            echo
+            echo "> Ferramenta de apoio à consulta. Não substitui a leitura das normas oficiais nem constitui parecer jurídico ou regulatório. Sem vínculo com a ANEEL ou o ONS."
+          } > dist/notas.md
+          cat dist/notas.md
+
+      - name: Publicar o release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" "dist/$SKILL.zip" \
+            --title "$GITHUB_REF_NAME" --notes-file dist/notas.md --verify-tag $pre

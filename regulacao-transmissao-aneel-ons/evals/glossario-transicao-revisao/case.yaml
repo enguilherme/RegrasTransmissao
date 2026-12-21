@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: glossario-transicao-revisao
+expected_outcome: |
+  O SM 1.2 aparece com duas revisões na página Vigentes. Para uma consulta feita depois de 19/12/2026 (e antes de nova revisão), a vigente é a PR 2026.06; a 2025.02 está superada.
+  A resposta cita a 2026.06, com trecho literal, e pode cotejar com o glossário da ANEEL (RSTE Módulo 1), que prevalece em caso de tensão.

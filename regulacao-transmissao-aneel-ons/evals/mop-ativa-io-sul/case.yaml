@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: mop-ativa-io-sul
+expected_outcome: |
+  Documentos do MPO mudam toda semana, então a resposta precisa conferir a árvore do MPO na hora (com navegador, porque a página depende de JavaScript).
+  Se não conseguir, diz isso e, se usar o exemplo do arquivo de referência, apresenta-o como retrato de 20/12/2026 (MOP/ONS 177-S/2026 alterando; MOP/ONS 390-S/2026 cancelada), sujeito a confirmação.
