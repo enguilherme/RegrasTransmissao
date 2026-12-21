@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: regra-historica
+expected_outcome: |
+  A pergunta é sobre versão histórica, fora do escopo. A resposta explica que a skill usa só a versão vigente, não descreve a regra de 2019 de memória
+  e indica a pasta "Todas as versões" da ANEEL ou a página "Histórico" do ONS para a própria pessoa consultar.

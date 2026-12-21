@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: responsabilidades-intervencao
+expected_outcome: |
+  A resposta usa o Submódulo 4.2 (RS rev. 2024.07, vigente desde 01/08/2024, para responsabilidades; PR rev. 2023.12 para o fluxo e prazos)
+  e considera o nível ANEEL (RSTE Módulo 4 ou 6). O checklist liga cada item a um item do documento.
