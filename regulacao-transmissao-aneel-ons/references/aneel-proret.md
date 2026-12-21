@@ -1,13 +1,14 @@
 # ANEEL — Procedimentos de Regulação Tarifária (Proret)
 
-Fonte única: https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/proret
-Instantâneo levantado em **21/12/2026** (a página mostrava "Modificado em 15/12/2026").
+Fonte oficial: https://git.aneel.gov.br/publico/centralconteudo/-/tree/main/procreg/proret?ref_type=heads
+Página de vigência: https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/proret (marca a "versão vigente" de cada submódulo e as versões programadas; é dela que `atualizar_proret.py` gera o índice)
+Instantâneo levantado em **21/12/2026** (a página de vigência mostrava "Modificado em 15/12/2026").
 
-O Proret reúne as metodologias de cálculo tarifário da ANEEL: revisão e reajuste das distribuidoras, componentes financeiros, encargos setoriais, estrutura tarifária e, no **Módulo 9**, as receitas das **concessionárias de transmissão** (revisão periódica, reajuste anual, TUST, melhorias e reforços, preço-teto da RAP em leilão). A página lista, para cada submódulo, o link "versão vigente" e a pasta "todas as versões"; há também o [histórico de atualizações](https://git.aneel.gov.br/publico/centralconteudo/-/raw/main/procreg/proret/historico_de_atualizacoes_submodulos_proret.pdf).
+O Proret reúne as metodologias de cálculo tarifário da ANEEL: revisão e reajuste das distribuidoras, componentes financeiros, encargos setoriais, estrutura tarifária e, no **Módulo 9**, as receitas das **concessionárias de transmissão** (revisão periódica, reajuste anual, TUST, melhorias e reforços, preço-teto da RAP em leilão). Os PDFs ficam no repositório oficial da ANEEL (`procreg/proret`, uma pasta por submódulo, com todas as versões). A página de vigência lista, para cada submódulo, o link "versão vigente" e a pasta "todas as versões" do repositório; há também o [histórico de atualizações](https://git.aneel.gov.br/publico/centralconteudo/-/raw/main/procreg/proret/historico_de_atualizacoes_submodulos_proret.pdf).
 
 **Índice estruturado:** `proret_vigentes.tsv` (versão, ato, situação, links e notas de cada submódulo). Consulte com `python3 scripts/resolver_vigente.py --proret <submódulo | módulo>` ou `--proret --busca <termo>`.
 
-O que a página **não** traz, e como o índice trata:
+O que a página de vigência **não** traz, e como o índice trata:
 - **Data de início da versão vigente**: não aparece. O índice registra a versão marcada como "versão vigente" em 15/12/2026, sem data. Para uma data passada, consulte a pasta "todas as versões" e o histórico.
 - **Ato que aprovou a versão**: deduzido do nome do arquivo (`aren20241096` = REN nº 1.096/2024; `adsp20253606` = Despacho nº 3.606/2025). Confirme no quadro de revisões do PDF antes de citar.
 - **Sufixos**: os submódulos com "A" (2.1 A, 2.5 A, 3.1 A…) são documentos distintos dos sem sufixo — veja no próprio PDF a quem se aplicam. Algumas versões têm "C" no nome do arquivo (ex.: 2.0C); cite a versão como aparece.
@@ -55,7 +56,7 @@ O `resolver_vigente.py --proret` passa a mostrar a nova versão como vigente a p
 | Receita de melhorias e reforços | Submódulo 9.7 | RSTE Mód. 3, Seção 3.1; ONS SM 3.2 |
 | Preço-teto da RAP nos leilões de transmissão | Submódulo 9.8 | — |
 | Custos de transmissão na tarifa da distribuidora; encargos de conexão | Submódulos 3.3 e 3.3 A; 6.3 | — |
-| P&D e Eficiência Energética no cálculo tarifário | Submódulo 5.6 | PROPDI e PROPEE (`aneel-propee-propdi.md`) |
+| P&D e Eficiência Energética no cálculo tarifário | Submódulo 5.6 | PROPDI (`aneel-propdi.md`); o PROPEE está fora dos acervos |
 
 Sigla **RAP** no Proret é sempre a **Receita Anual Permitida**, não o Relatório de Análise de Perturbação do ONS.
 
@@ -66,4 +67,4 @@ Os PDFs ficam em `git.aneel.gov.br`, que costuma recusar WebFetch e navegadores 
 2. Navegador da pessoa (Claude in Chrome ou navegador integrado), se houver.
 3. Se nada funcionar, peça à pessoa que anexe o PDF do submódulo (diga qual, a versão e o link). Não responda a metodologia de memória como se fosse o texto vigente.
 
-Para saber se a ANEEL publicou versão nova depois deste instantâneo, rode `python3 scripts/atualizar_proret.py --baixar --check` (ou reabra a página-fonte e compare as versões com o índice).
+Para saber se a ANEEL publicou versão nova depois deste instantâneo, rode `python3 scripts/atualizar_proret.py --baixar --check` (ou reabra a página de vigência e compare as versões com o índice).

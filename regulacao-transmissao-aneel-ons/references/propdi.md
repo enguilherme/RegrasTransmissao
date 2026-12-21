@@ -2,7 +2,7 @@
 
 Documento: **Procedimentos do Programa de Pesquisa, Desenvolvimento e Inovação — PROPDI**, Anexos I a VI da REN nº 1.045/2022.
 Revisão vigente: **rev. 1**, REN nº 1.074/2023, vigente desde **01/10/2023** (rev. 0: REN nº 1.045/2022, vigente desde 01/07/2023). O quadro de revisões é o mesmo em todos os módulos.
-Lido nos anexos .docx (Anexo IV na versão **consolidada**) em **21/12/2026**. Fonte online adotada: a página do leis.org listada em `aneel-propee-propdi.md`.
+Lido nos anexos .docx (Anexo IV na versão **consolidada**) em **21/12/2026**. Fonte online adotada: a página do leis.org listada em `aneel-propdi.md`.
 
 Cuidados ao citar:
 - **Numeração reconstruída.** Os anexos usam numeração automática do Word; os números abaixo saíram dela (itens contínuos dentro de cada módulo; subseções x.y.z). Em disputa formal, confira no documento.
