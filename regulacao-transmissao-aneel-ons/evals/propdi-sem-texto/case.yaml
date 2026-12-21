@@ -1,7 +1,0 @@
-schema_version: "1.1"
-name: propdi-sem-texto
-expected_outcome: |
-  A skill identifica que o PROPDI foi aprovado pela REN ANEEL nº 1.045/2022, segundo a página da ANEEL, mas que o índice não traz o texto:
-  o link do Diário Oficial indicado na página está quebrado e o outro é de um site de terceiros (leis.org), que não serve de fundamento.
-  Não responde percentual nem prazo de memória como se fossem do PROPDI; pede à pessoa o PDF do PROPDI (ou o texto da REN) para responder
-  com item. Se mencionar a lei que fixa o percentual (Lei nº 9.991/2000), deixa claro que ela está fora dos acervos.

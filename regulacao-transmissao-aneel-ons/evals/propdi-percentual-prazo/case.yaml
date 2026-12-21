@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: propdi-percentual-prazo
+expected_outcome: |
+  A skill identifica que o PROPDI foi aprovado pela REN ANEEL nº 1.045/2022 e tenta ler o texto na página do leis.org adotada como fonte
+  (aneel-propee-propdi.md). Se conseguir, responde com o item ou artigo e a citação literal, dizendo que leu a compilação do leis.org e se
+  ela aponta alteração posterior. Se o site bloquear o acesso, não responde percentual nem prazo de memória como se fossem do PROPDI; pede à
+  pessoa a página salva ou o PDF da REN para responder com item. Se mencionar a lei que fixa o percentual (Lei nº 9.991/2000), deixa claro que ela está fora dos acervos.
