@@ -652,6 +652,111 @@ class TestePrazo(unittest.TestCase):
         self.assertNotIn("Traceback", r.stderr)
 
 
+class TestePROPDI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.m = modulo("calcular_propdi")
+        cls.p = cls.m.carregar()
+
+    def json(self, *args):
+        r = rodar("calcular_propdi.py", *args, "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_parametros_conferidos(self):
+        self.assertEqual((self.p["revisao"], self.p["instrumento"], self.p["vigente_desde"]), ("1", "REN nº 1.074/2023", "2023-10-01"))
+        self.assertEqual(self.p["regional"]["percentual_por_sede"]["NE"]["percentual"], "40")
+        self.assertEqual(self.p["regional"]["percentual_por_sede"]["SE"]["percentual"], "30")
+        self.assertEqual((self.p["saldo"]["meses"], self.p["saldo"]["meses_reduzido"]), (24, 36))
+        self.assertNotIn("transmissao", self.p["regional"]["isencao"]["segmentos"])
+
+    def test_regional_transmissora_sudeste(self):
+        d = self.json("regional", "--recurso", "2000000", "--sede", "SE", "--segmento", "transmissao", "--aplicado-nnc", "450000")
+        self.assertEqual(Decimal(d["minimo_nnc"]), Decimal("600000"))
+        self.assertEqual(Decimal(d["falta"]), Decimal("150000"))
+        self.assertFalse(d["isento"])
+
+    def test_regional_nordeste_e_isencao(self):
+        d = self.json("regional", "--recurso", "1000000", "--sede", "NE", "--segmento", "geracao", "--energia-gwh", "1500")
+        self.assertEqual(Decimal(d["minimo_nnc"]), Decimal("400000"))
+        d = self.json("regional", "--recurso", "1000000", "--sede", "NE", "--segmento", "distribuicao", "--energia-gwh", "999")
+        self.assertTrue(d["isento"])
+        self.assertEqual(Decimal(d["minimo_nnc"]), 0)
+        # transmissora com pouca energia não é isenta: a isenção não a cita
+        d = self.json("regional", "--recurso", "1000000", "--sede", "NE", "--segmento", "transmissao", "--energia-gwh", "10")
+        self.assertFalse(d["isento"])
+
+    def test_regional_exige_energia_para_distribuicao(self):
+        r = rodar("calcular_propdi.py", "regional", "--recurso", "1", "--sede", "S", "--segmento", "distribuicao")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("GWh", r.stderr)
+
+    def test_saldo_24_e_36_meses(self):
+        d = self.json("saldo", "--saldo", "9000000", "--obrigacao-total", "7200000", "--segmento", "transmissao")
+        self.assertEqual((d["meses"], Decimal(d["excesso"]), d["atende"]), (24, Decimal("1800000"), False))
+        d = self.json("saldo", "--saldo", "9000000", "--obrigacao-total", "9500000", "--segmento", "geracao", "--energia-gwh", "300")
+        self.assertEqual((d["meses"], d["atende"]), (36, True))
+
+    def test_saldo_mensal_confere_janela(self):
+        meses = [f"--mensal={a}-{m:02d}=100" for a in (2025, 2026) for m in range(1, 13)]
+        d = self.json("saldo", "--saldo", "2500", "--segmento", "transmissao", "--ano", "2026", *meses)
+        self.assertEqual((Decimal(d["limite"]), Decimal(d["excesso"]), d["janela"]), (Decimal("2400"), Decimal("100"), "2025-01 a 2026-12"))
+        r = rodar("calcular_propdi.py", "saldo", "--saldo", "1", "--segmento", "transmissao", "--ano", "2026", *meses[1:])
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("2025-01", r.stderr)
+
+    def test_despesas_limite_5_por_cento(self):
+        d = self.json("despesas", "--contratado", "1000000", "--taxa-adm", "50000", "--mobilizacao", "60000")
+        taxa, mob = d["itens"]
+        self.assertTrue(taxa["atende"])
+        self.assertEqual((mob["atende"], Decimal(mob["excesso"])), (False, Decimal("10000")))
+
+    def test_prazos(self):
+        d = self.json("prazos", "--inicio", "2025-03-10", "--fechamento-ods", "2027-02-28", "--publicacao-dou", "2027-06-01",
+                      "--evento", "2027-05-20", "--ano", "2026")
+        por = {x["prazo"]: x for x in d["prazos"]}
+        self.assertEqual(por["conclusão do projeto ou ação (duração máxima)"]["data"], "2029-03-09")
+        self.assertEqual(por["relatório final e relatório de auditoria"]["corridos"], "2027-04-29")
+        self.assertEqual(por["recurso à Diretoria Colegiada"]["corridos"], "2027-06-11")
+        self.assertEqual(por["comunicar e convidar a ANEEL para o evento"]["data"], "2027-04-20")
+        datas = [x["data"] for x in d["monitoramento"]]
+        self.assertEqual(datas, ["2026-05-15", "2026-08-15", "2026-11-15", "2027-02-15", "2027-03-31"])
+
+    def test_mais_meses_fim_de_mes(self):
+        self.assertEqual(self.m.mais_meses(dt.date(2024, 1, 31), 1), dt.date(2024, 2, 29))
+
+    def test_ampere(self):
+        d = self.json("ampere", "--atributo", "KR1:a=12,m=10,w=0.6", "--atributo", "KR2:a=3,m=4,w=0.4", "--fonte", "PEQuI 2023-2028")
+        self.assertEqual(Decimal(d["ampere"]), Decimal("1.02"))
+
+    def test_ampere_recusa_sem_fonte_e_pesos_errados(self):
+        r = rodar("calcular_propdi.py", "ampere", "--atributo", "KR1:a=1,m=1,w=1")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("PEQuI", r.stderr)
+        r = rodar("calcular_propdi.py", "ampere", "--atributo", "KR1:a=1,m=1,w=0.5", "--fonte", "PEQuI X")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("soma dos pesos", r.stderr)
+
+    def test_ampara_topsis(self):
+        d = self.json("ampara", "--atributos", "patentes:b,receita:b,custo:c", "--pesos", "0.5,0.3,0.2",
+                      "--empresa", "A:4,100,50", "--empresa", "B:2,80,30", "--empresa", "C:6,60,70", "--fonte", "PEQuI 2023-2028")
+        # conferido à mão (TOPSIS com normalização vetorial)
+        esperado = {"C": 0.6864, "A": 0.5387, "B": 0.2649}
+        self.assertEqual([e["empresa"] for e in d["empresas"]], ["C", "A", "B"])
+        for e in d["empresas"]:
+            self.assertAlmostEqual(float(e["ampara"]), esperado[e["empresa"]], places=4)
+
+    def test_ampara_coluna_zerada(self):
+        r = rodar("calcular_propdi.py", "ampara", "--atributos", "x:b,y:b", "--pesos", "0.5,0.5",
+                  "--empresa", "A:0,1", "--empresa", "B:0,2", "--fonte", "PEQuI X")
+        self.assertEqual(r.returncode, 2)
+
+    def test_regras(self):
+        out = rodar("calcular_propdi.py", "regras").stdout
+        self.assertIn("1184/2026", out)
+        self.assertIn("Mód. 5, Seção 5.7, item 150", out)
+
+
 class TesteResolverNovasOpcoes(unittest.TestCase):
     def test_tema(self):
         out = rodar("resolver_vigente.py", "--tema", "parcela variavel").stdout
@@ -671,7 +776,7 @@ class TesteResolverNovasOpcoes(unittest.TestCase):
     def test_status_lista_todos_os_indices(self):
         out = rodar("resolver_vigente.py", "--status").stdout
         for nome in ("pr_vigentes.tsv", "aneel-rste.md", "ons-mpo.md", "ons-referencias.md", "parametros_pv_rste.json",
-                     "indicadores_sm92.json", "indicadores_modulo9.json"):
+                     "indicadores_sm92.json", "indicadores_modulo9.json", "parametros_propdi.json"):
             self.assertIn(nome, out)
         self.assertNotIn("não informa a data", out)
 

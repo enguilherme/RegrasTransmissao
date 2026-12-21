@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resolve qual(is) documento(s) dos Procedimentos de Rede do ONS está(ão) vigente(s).
+"""Resolve qual(is) documento(s) dos Procedimentos de Rede do ONS (ou do Proret da ANEEL) está(ão) vigente(s).
 
 Lê references/pr_vigentes.tsv (instantâneo da página "Vigentes" do ONS) e, para cada
 par (submódulo, tipo de documento), escolhe a revisão com a maior data de vigência
@@ -18,6 +18,13 @@ Uso (a partir do diretório da skill, ou com o caminho completo do script):
   python3 scripts/resolver_vigente.py --tema "parcela variável"  # tema -> documentos vigentes
   python3 scripts/resolver_vigente.py 1.2 --vigentes        # esconde revisões superadas
   python3 scripts/resolver_vigente.py --status              # idade de todos os índices
+  python3 scripts/resolver_vigente.py --proret 9.1 2.5      # Proret (ANEEL): versão vigente e programada
+  python3 scripts/resolver_vigente.py --proret 9            # módulo inteiro do Proret
+  python3 scripts/resolver_vigente.py --proret --busca TUST # procura no título do Proret
+
+O Proret vem de references/proret_vigentes.tsv (instantâneo da página do Proret na ANEEL). A página
+marca a "versão vigente" sem a data de início; versões com vigência futura anunciada na página
+("terá vigência a partir de") viram vigentes nessa data e a anterior passa a superada.
 """
 import argparse
 import csv
@@ -71,16 +78,16 @@ def matches(sub: str, query: str) -> bool:
     return sub == query or sub.startswith(query + ".")
 
 
-def aviso_instantaneo(instantaneo, hoje: dt.date) -> str:
+def aviso_instantaneo(instantaneo, hoje: dt.date, pagina: str = PAGINA_VIGENTES, nome: str = "Vigentes") -> str:
     """Linha sobre a idade do índice; começa com "ATENÇÃO" quando é preciso conferir a página."""
     if instantaneo is None:
         return (f"ATENÇÃO: o índice não informa a data do instantâneo. Confira a página "
-                f"Vigentes antes de citar: {PAGINA_VIGENTES}")
+                f"{nome} antes de citar: {pagina}")
     dias = (hoje - instantaneo).days
     base = f"Índice: instantâneo de {instantaneo:%d/%m/%Y} (há {dias} {'dia' if dias == 1 else 'dias'})."
     if dias > VALIDADE_DIAS:
-        return (f"ATENÇÃO: {base} Passou de {VALIDADE_DIAS} dias: confira na página Vigentes "
-                f"se há revisão nova antes de citar: {PAGINA_VIGENTES}")
+        return (f"ATENÇÃO: {base} Passou de {VALIDADE_DIAS} dias: confira na página {nome} "
+                f"se há revisão nova antes de citar: {pagina}")
     return base
 
 
@@ -92,7 +99,12 @@ def data_iso(s: str) -> dt.date:
 
 
 MAPA = TSV.parent / "mapa-temas.md"
-INDICES_MD = ["aneel-rste.md", "ons-mpo.md", "ons-referencias.md"]
+PRORET_TSV = TSV.parent / "proret_vigentes.tsv"
+PARAMETROS_PROPDI = "parametros_propdi.json"
+PAGINA_PRORET = "https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/proret"
+HISTORICO_PRORET = ("https://git.aneel.gov.br/publico/centralconteudo/-/raw/main/procreg/proret/"
+                    "historico_de_atualizacoes_submodulos_proret.pdf")
+INDICES_MD = ["aneel-rste.md", "aneel-proret.md", "aneel-propee-propdi.md", "ons-mpo.md", "ons-referencias.md"]
 PARAMETROS_PV = "parametros_pv_rste.json"
 INDICADORES_SM92 = "indicadores_sm92.json"
 INDICADORES_M9 = "indicadores_modulo9.json"
@@ -168,6 +180,22 @@ def status_indices(hoje: dt.date):
     elif dias > VALIDADE_DIAS:
         aviso = f"ATENÇÃO: {aviso} Passou de {VALIDADE_DIAS} dias: confira se algum submódulo do Módulo 9 mudou de revisão."
     r.append((INDICADORES_M9, data, aviso))
+    prows, pinst = load(PRORET_TSV)
+    aviso = aviso_instantaneo(pinst, hoje, PAGINA_PRORET, "do Proret")
+    futuras = sorted({(parse_date(x["vigencia"]), x["sub"], x["versao"]) for x in prows
+                      if x["situacao"] == "programada" and parse_date(x["vigencia"]) > hoje})
+    if futuras:
+        aviso += " Programadas: " + "; ".join(f"{s} v{v} em {d:%d/%m/%Y}" for d, s, v in futuras) + "."
+    r.append((PRORET_TSV.name, pinst, aviso))
+    pd = json.loads((TSV.parent / PARAMETROS_PROPDI).read_text(encoding="utf-8"))
+    data = dt.date.fromisoformat(pd["conferido_em"])
+    dias = (hoje - data).days
+    aviso = (f"Parâmetros do PROPDI: rev. {pd['revisao']} ({pd['instrumento']}), conferidos em {data:%d/%m/%Y} "
+             f"(há {dias} {'dia' if dias == 1 else 'dias'}).")
+    if dias > VALIDADE_DIAS:
+        aviso = (f"ATENÇÃO: {aviso} Passou de {VALIDADE_DIAS} dias: confira na página do PROPDI se houve resolução "
+                 "que alterou os anexos antes de usar calcular_propdi.py.")
+    r.append((PARAMETROS_PROPDI, data, aviso))
     return r
 
 
@@ -176,6 +204,60 @@ def revisao_vigente(rows, sub: str, tipo: str, hoje: dt.date):
     docs = sorted(((parse_date(x["vigencia"]), x["rev"]) for x in rows
                    if x["sub"] == sub and x["tipo"] == tipo and parse_date(x["vigencia"]) <= hoje), reverse=True)
     return docs[0][1] if docs else None
+
+
+def chave_proret(sub: str):
+    m = re.fullmatch(r"(\d+)\.(\d+)(A?)", sub)
+    return (int(m.group(1)), int(m.group(2)), m.group(3)) if m else (999, 0, sub)
+
+
+def casa_proret(sub: str, consulta: str) -> bool:
+    """'9' = módulo inteiro; '2.5' = 2.5 e 2.5A; '2.5A' = só o 2.5A."""
+    c = consulta.upper()
+    return sub == c or sub == c + "A" or sub.startswith(c + ".")
+
+
+def situacao_proret(docs, ref: dt.date):
+    """[(linha, situação)] de um submódulo do Proret na data de referência."""
+    datadas = sorted((d for d in docs if d["vigencia"] and d["situacao"] in ("vigente", "programada")),
+                     key=lambda d: parse_date(d["vigencia"]))
+    comecou = [d for d in datadas if parse_date(d["vigencia"]) <= ref]
+    r = []
+    for d in docs:
+        st = d["situacao"]
+        if st == "programada":
+            st = "VIGENTE" if d in comecou and d is comecou[-1] else ("programada" if d not in comecou else "superada")
+        elif st == "vigente":
+            st = "superada" if comecou else "VIGENTE"
+        r.append((d, st))
+    return r
+
+
+def imprimir_proret(rows, ref: dt.date, instantaneo):
+    grupos = {}
+    for r in rows:
+        grupos.setdefault(r["sub"], []).append(r)
+    passado = instantaneo and ref < instantaneo
+    for sub in sorted(grupos, key=chave_proret):
+        for d, st in situacao_proret(grupos[sub], ref):
+            versao = f"versão {d['versao']}" if d["versao"] else "sem versão publicada"
+            if d["situacao"] in ("vigente", "programada"):
+                partes = [versao, d["ato"] or "ato não identificado", f"vigência {d['vigencia']}" if d["vigencia"]
+                          else "vigência: a página não informa a data de início", st]
+            else:
+                partes = [f"situação na página: {st}"]
+            print(f"Proret Submódulo {d['sub']} — {d['titulo']}\n  Módulo {chave_proret(sub)[0]}: {d['modulo']}\n"
+                  f"  {' | '.join(partes)}")
+            if d["url"]:
+                print(f"  {d['url']}")
+            if d["pasta"]:
+                print(f"  todas as versões: {d['pasta']}")
+            if d["notas"]:
+                print(f"  {d['notas']}")
+            print()
+    if passado:
+        print(f"Data anterior ao instantâneo: a página só mostra a versão vigente hoje. Para a versão de "
+              f"{ref:%d/%m/%Y}, consulte a pasta 'todas as versões' e o histórico de atualizações: {HISTORICO_PRORET}")
 
 
 def imprimir_documentos(rows, ref: dt.date, so_vigentes: bool = False):
@@ -209,6 +291,7 @@ def main():
     ap.add_argument("--tema", help="assunto da pergunta: mostra os documentos do mapa de temas e os vigentes")
     ap.add_argument("--vigentes", action="store_true", help="esconde as revisões superadas")
     ap.add_argument("--status", action="store_true", help="mostra a data e a idade de todos os índices")
+    ap.add_argument("--proret", action="store_true", help="consulta o Proret (ANEEL) em vez dos Procedimentos de Rede")
     a = ap.parse_args()
     hoje = dt.date.today()
     ref = a.data or hoje
@@ -219,6 +302,21 @@ def main():
         for nome, data, aviso in status_indices(hoje):
             print(f"{nome}\n  {aviso}")
         print("\nO MPO muda toda semana: confira sempre na página, qualquer que seja a idade do índice.")
+        return
+
+    if a.proret:
+        rows, instantaneo = load(PRORET_TSV)
+        print(f"Data de referência: {ref.isoformat()} — Proret (ANEEL)")
+        print(aviso_instantaneo(instantaneo, hoje, PAGINA_PRORET, "do Proret"))
+        print()
+        if a.busca:
+            rows = [r for r in rows if norm(a.busca) in norm(f"{r['titulo']} {r['modulo']}")]
+        if a.submodulos:
+            rows = [r for r in rows if any(casa_proret(r["sub"], s) for s in a.submodulos)]
+        if not rows:
+            print(f"Nenhum submódulo do Proret encontrado. Confira a página: {PAGINA_PRORET}")
+            sys.exit(1)
+        imprimir_proret(rows, ref, instantaneo)
         return
 
     rows, instantaneo = load()
@@ -235,8 +333,24 @@ def main():
                   "dos submódulos ou leia references/mapa-temas.md.")
             sys.exit(1)
         for t in temas:
-            print(f"Tema: {t['tema']}\n  ANEEL (RSTE): {t['aneel']}\n  ONS — Procedimentos de Rede: {t['ons']}\n"
-                  f"  ONS — MPO / Referências: {t['mpo']}\n")
+            print(f"Tema: {t['tema']}\n  ANEEL (RSTE; Proret; PROPEE/PROPDI): {t['aneel']}\n"
+                  f"  ONS — Procedimentos de Rede: {t['ons']}\n  ONS — MPO / Referências: {t['mpo']}\n")
+            proret = re.findall(r"Proret (\d+\.\d+A?)(?: a (\d+\.\d+))?", t["aneel"])
+            if proret:
+                prows, pinst = load(PRORET_TSV)
+                escolhidos = []
+                for ini, fim in proret:
+                    if fim:
+                        lo, hi = chave_proret(ini), chave_proret(fim)
+                        escolhidos += [r for r in prows if lo <= chave_proret(r["sub"]) <= (hi[0], hi[1], "Z")]
+                    else:
+                        escolhidos += [r for r in prows if casa_proret(r["sub"], ini)]
+                vistos = []
+                for r in escolhidos:
+                    if r not in vistos and r["situacao"] in ("vigente", "programada"):
+                        vistos.append(r)
+                print("  Proret — versões no índice:")
+                imprimir_proret(vistos, ref, pinst)
             subs = subs_citados(t["ons"])
             fora = [s for s in subs if not any(r["sub"] == s for r in rows)]
             imprimir_documentos([r for r in rows if r["sub"] in subs], ref, so_vigentes=True)

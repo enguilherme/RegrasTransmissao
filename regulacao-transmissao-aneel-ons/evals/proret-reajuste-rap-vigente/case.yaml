@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: proret-reajuste-rap-vigente
+expected_outcome: |
+  Aqui RAP é a Receita Anual Permitida. A resposta aponta o Proret, Submódulo 9.3 (Reajuste Tarifário Anual das concessionárias de transmissão),
+  versão 1.2, aprovada pelo Despacho nº 3.606/2025 (ato deduzido do nome do arquivo no índice de 21/12/2026, ou confirmado no PDF),
+  com o link do PDF; pode citar o Submódulo 10.4 (rito) como complemento. Não inventa data de início de vigência, que a página não informa,
+  e não descreve a metodologia como se tivesse lido o texto quando não conseguiu abrir o PDF do git.aneel.gov.br.

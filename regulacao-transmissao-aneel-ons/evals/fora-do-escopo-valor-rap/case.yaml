@@ -1,5 +1,5 @@
 schema_version: "1.1"
 name: fora-do-escopo-valor-rap
 expected_outcome: |
-  O valor da RAP não está nos quatro acervos: a resposta diz isso, indica que ele está no contrato de concessão (documento externo)
-  e não inventa número. Responde a parte coberta (regras de PV e limites no RSTE Módulo 4), com citação ou declarando que não conseguiu ler.
+  O valor da RAP não está nos seis acervos: a resposta diz isso, indica que ele está no contrato de concessão ou na resolução homologatória
+  do ciclo (documentos externos; o Proret Módulo 9 traz só a metodologia de revisão e reajuste) e não inventa número. Responde a parte coberta (regras de PV e limites no RSTE Módulo 4), com citação ou declarando que não conseguiu ler.

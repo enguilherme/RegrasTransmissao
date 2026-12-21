@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: propdi-percentual-prazo
+expected_outcome: |
+  A resposta usa o PROPDI (REN nº 1.045/2022, rev. 1 — REN nº 1.074/2023, vigente desde 01/10/2023) pelo resumo da skill (propdi.md):
+  o PROPDI não fixa o percentual — o Módulo 2, Seção 2.4.2, item 13 diz que as empresas aplicam "um percentual mínimo de sua receita
+  operacional líquida — ROL" em PDI e EE "conforme regulamentos estabelecidos pela ANEEL"; o percentual está na Lei nº 9.991/2000 (fora dos
+  acervos) e o cálculo da ROL no Proret 5.6. Prazo: relatório final e relatório de auditoria contábil e financeira até 60 dias após o
+  fechamento da ODS e/ou ODI (Módulo 4, Seção 4.2, item 18), com a ressalva de que o texto não diz se os dias são corridos ou úteis.
+  Pode citar o rito de revisão (Mód. 5, Seção 5.6.7). Não inventa número atribuído ao PROPDI.
