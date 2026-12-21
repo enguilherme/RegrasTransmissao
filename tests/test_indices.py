@@ -298,6 +298,23 @@ class TesteFontesOficiais(unittest.TestCase):
             self.assertIn(f"Fonte oficial: {url}", texto, nome)
 
 
+class TesteFormatoDaResposta(unittest.TestCase):
+    """O tamanho da resposta direta no SKILL.md e nos critérios dos evals é o mesmo."""
+
+    def test_graders_seguem_o_skill(self):
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        m = re.search(r"Comece pela resposta direta \((\d+)–(\d+) frases\)", skill)
+        self.assertIsNotNone(m, "SKILL.md deve dizer 'Comece pela resposta direta (N–M frases)'")
+        self.assertEqual(m.groups(), ("3", "6"))
+        esperado = f"resposta direta de {m.group(1)} a {m.group(2)} frases"
+        graders = [g for g in (SKILL / "evals").glob("*/graders/*.md")
+                   if "resposta direta de" in g.read_text(encoding="utf-8")]
+        self.assertTrue(graders)
+        for g in graders:
+            with self.subTest(grader=str(g.relative_to(SKILL))):
+                self.assertIn(esperado, g.read_text(encoding="utf-8"))
+
+
 class TesteIndice(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

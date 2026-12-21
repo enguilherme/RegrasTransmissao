@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1] - 2026-12-21
+
+### Alterado
+- Formato da resposta (`SKILL.md`): a resposta direta passa a ter de 3 a 6 frases (era de 1 a 3). Os critérios dos 8 evals que conferem o formato foram ajustados para o mesmo intervalo.
+
+### Adicionado
+- Teste que confere se o intervalo de frases do `SKILL.md` e o dos critérios dos evals são o mesmo.
+
 ## [1.4.0] - 2026-12-21
 
 ### Alterado
