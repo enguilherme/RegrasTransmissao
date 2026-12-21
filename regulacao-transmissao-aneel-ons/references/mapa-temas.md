@@ -42,6 +42,6 @@ Use para decidir **onde abrir primeiro**. Quase toda pergunta de transmissão cr
 | Preço-teto da RAP em leilão de transmissão | Proret 9.8 | — | — |
 | Tarifas e revisão/reajuste das distribuidoras, custos de transmissão na tarifa, encargos de conexão | Proret 2.1 a 2.9 (revisão); Proret 3.1 a 3.4 (reajuste; 3.3 = custos de transmissão); Proret 6.3 (encargos de conexão A1); Proret 7.1 a 7.4 (estrutura tarifária) | — | — |
 | Encargos setoriais (CDE, CCC, Proinfa, ESS/EER, TFSEE, CFURH) | Proret 5.1 a 5.9 | — | — |
-| P&D (PDI) e eficiência energética: obrigação de investimento, projetos, encargo na tarifa | PROPDI (REN nº 1.045/2022); PROPEE (REN nº 920/2021); Proret 5.6 | — | — |
+| P&D (PDI — pesquisa, desenvolvimento e inovação) e eficiência energética: obrigação de investimento, PEQuI, AMPERE, projetos, encargo na tarifa | PROPDI (REN nº 1.045/2022, resumo em `propdi.md`): Mód. 2 obrigação e mínimo regional; Mód. 3 instrumentos; Mód. 4 execução, prazos, monitoramento, AMPERE/AMPARA; Mód. 5 prestação de contas e saldo; Mód. 6 PI e comunicação; PROPEE (REN nº 920/2021); Proret 5.6 | — | — |
 
 Se o tema não estiver aqui, procure pelo título em `ons-procedimentos-de-rede.md` (ou `python3 scripts/resolver_vigente.py --busca <termo>`) e pela árvore do MPO em `ons-mpo.md`.

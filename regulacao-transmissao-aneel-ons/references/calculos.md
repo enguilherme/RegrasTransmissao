@@ -1,4 +1,4 @@
-# Cálculos: Parcela Variável, prazos e indicadores
+# Cálculos: Parcela Variável, prazos, indicadores e PROPDI
 
 Leia este arquivo quando a pergunta pedir um número: valor de PVI, PVRO, PVC ou PVA, data de vencimento de um prazo ou valor de um indicador. A conta é a parte fácil; o que dá errado é usar fator, faixa, limite ou regra de contagem que não está no documento vigente.
 
@@ -213,3 +213,23 @@ python3 scripts/calcular_indicador.py formula --nome TEIP --expr "sum(PHDP) / su
 - Expressões aceitas: números, variáveis, `+ - * / **`, parênteses e `sum`, `min`, `max`, `abs`, `len`. Variável com vários valores: `--var "HI=12.5;3.25"` e use `sum(HI)`.
 - O script recusa calcular sem `--fonte` ou com fonte de modelo não preenchida.
 - Se o indicador depender de regra que a expressão não representa (ex.: escolha de eventos por critério), aplique o critério antes, mostre quais eventos entraram e por quê, e use o script só para a conta.
+
+## PROPDI — `scripts/calcular_propdi.py`
+
+Regras do PROPDI (rev. 1, REN nº 1.074/2023, vigente desde 01/10/2023) em `parametros_propdi.json`, cada uma com módulo, seção e item; resumo em `propdi.md`. `calcular_propdi.py regras` lista tudo.
+
+| Pergunta | Comando | Regra |
+|---|---|---|
+| Quanto, no mínimo, vai para instituições do N/NE/CO? | `regional --recurso 2000000 --sede SE --segmento transmissao [--aplicado-nnc 450000]` | Mód. 2, item 21: 40% (sede N/NE/CO) ou 30% (S/SE); isenção só para distribuição e geração < 1.000 GWh/ano |
+| O saldo a aplicar em 31/12 está no limite? | `saldo --saldo 9000000 --obrigacao-total 7200000 --segmento transmissao` (ou `--ano 2026 --mensal AAAA-MM=valor` …) | Mód. 5, itens 150 e 151: obrigação dos 24 meses anteriores (36 para distribuição e geração < 1.000 GWh/ano) |
+| Taxa de administração e mobilização da executora | `despesas --contratado 1000000 --taxa-adm 40000 --mobilizacao 60000` | Mód. 5, item 32: até 5% do valor contratado, cada |
+| Prazos | `prazos --inicio … --fechamento-ods … --avaliacao … --publicacao-dou … --fim-pequi … --evento … --ano …` | Mód. 4, itens 14, 18, 20 e 27; Mód. 5, itens 109, 147 e 149; Mód. 6, item 11 |
+| Índice AMPERE | `ampere --atributo "KR1:a=12,m=10,w=0.6" … --fonte "PEQuI …"` | Mód. 4, item 44 (Eq. 1) |
+| Índice AMPARA | `ampara --atributos "x:b,y:c" --pesos 0.6,0.4 --empresa "A:…" --empresa "B:…" --fonte "PEQuI …"` | Mód. 4, itens 45 a 49 (TOPSIS, Eqs. 2 a 9) |
+
+Cuidados:
+- **Base de cálculo vem da pessoa.** O recurso obrigatório sai da ROL (percentual da Lei nº 9.991/2000 e cálculo do Proret 5.6, fora do PROPDI), e o saldo a aplicar segue a metodologia do PPA. Pergunte os valores; não estime.
+- **Transmissora**: não está na isenção do item 21 c) nem no limite de 36 meses do item 151. O script marca isso na memória.
+- **Prazos em dias**: o PROPDI não diz se são corridos ou úteis. O script mostra os dois, com os corridos como leitura literal; o marco do pedido de revisão (item 147) não está no texto, então a data informada é interpretação. Datas do monitoramento que caem em dia não útil aparecem marcadas.
+- **AMPERE e AMPARA**: atributos, metas e pesos vêm do PEQuI, fora dos acervos; o script recusa calcular sem `--fonte`. A Equação 1 está em caixa de texto no documento; a fórmula segue o texto do item 44 ("soma de cada atributo, normalizado pela sua meta, multiplicado pelo seu respectivo peso").
+- **Numeração**: os itens foram reconstruídos da numeração automática dos anexos .docx. Em disputa formal, confira no documento.

@@ -1,0 +1,96 @@
+{
+  "documento": "ANEEL — Procedimentos do Programa de Pesquisa, Desenvolvimento e Inovação (PROPDI), Anexos I a VI da REN nº 1.045/2022",
+  "revisao": "1",
+  "instrumento": "REN nº 1.074/2023",
+  "vigente_desde": "2023-10-01",
+  "revisoes": [
+    {"revisao": "0", "motivo": "Primeira versão aprovada (Consulta Pública nº 69/2021)", "instrumento": "REN nº 1.045/2022", "vigencia": "2023-07-01"},
+    {"revisao": "1", "motivo": "Primeira revisão (Consulta Pública nº 12/2023)", "instrumento": "REN nº 1.074/2023", "vigencia": "2023-10-01"}
+  ],
+  "alteracoes_posteriores": [
+    {"modulo": 4, "item": "58 c)", "texto": "Prêmios de Excelência entregues por ocasião do CITEENEL", "nota": "Redação dada pela Resolução Normativa nº 1074/2023, por força da Resolução Normativa nº 1184/2026 (marcação do Anexo IV consolidado)"}
+  ],
+  "conferido_em": "2026-12-21",
+  "fonte_texto": "Anexos I a VI (Módulos 1 a 6) em .docx enviados pelo mantenedor; Anexo IV na versão consolidada. Módulo 7 (Período de Transição) não recebido.",
+  "nota_numeracao": "Os anexos usam numeração automática do Word: os números de item e de subseção foram reconstruídos da numeração do arquivo. Confira no documento antes de citar em disputa formal.",
+  "obrigacao": {
+    "item": "Mód. 2, Seção 2.4.2, item 13",
+    "texto": "aplicar, anualmente, um percentual mínimo de sua receita operacional líquida — ROL em pesquisa e desenvolvimento, e inovação — PDI e em eficiência energética — EE, conforme regulamentos estabelecidos pela ANEEL",
+    "nota": "O PROPDI não fixa o percentual: ele vem da Lei nº 9.991/2000 (fora dos acervos). O cálculo da ROL e os recolhimentos ao FNDCT e ao MME estão no Proret, Submódulo 5.6, e no MCSE (item 18)."
+  },
+  "regional": {
+    "item_lei": "Mód. 2, Seção 2.4.4, item 20",
+    "minimo_lei": "30",
+    "item": "Mód. 2, Seção 2.4.4, item 21",
+    "regioes_beneficiadas": ["N", "NE", "CO"],
+    "percentual_por_sede": {
+      "N": {"percentual": "40", "item": "item 21 a)"},
+      "NE": {"percentual": "40", "item": "item 21 a)"},
+      "CO": {"percentual": "40", "item": "item 21 a)"},
+      "S": {"percentual": "30", "item": "item 21 b)"},
+      "SE": {"percentual": "30", "item": "item 21 b)"}
+    },
+    "isencao": {
+      "item": "item 21 c)",
+      "limite_gwh_ano": "1000",
+      "segmentos": ["distribuicao", "geracao"],
+      "texto": "distribuição com mercado próprio inferior a 1.000 GWh/ano; geração e produção independente com energia comercializada inferior a 1.000 GWh/ano",
+      "nota": "A isenção não cita concessionárias de transmissão."
+    }
+  },
+  "saldo": {
+    "item": "Mód. 5, Seção 5.7, item 150",
+    "meses": 24,
+    "item_reduzido": "Mód. 5, Seção 5.7, item 151",
+    "meses_reduzido": 36,
+    "limite_gwh_ano": "1000",
+    "segmentos_reduzido": ["distribuicao", "geracao"],
+    "data_apuracao": "31 de dezembro de cada ano",
+    "nota": "A metodologia de cálculo do saldo a aplicar está no PPA (fora dos acervos). O item 151 não cita transmissão. Descumprimento: penalidades da REN nº 846/2019 (item 152)."
+  },
+  "despesas": {
+    "taxa_administracao": {"limite": "5", "base": "valor contratado", "item": "Mód. 5, Seção 5.4, item 32"},
+    "mobilizacao_infraestrutura": {"limite": "5", "base": "valor contratado", "item": "Mód. 5, Seção 5.4, item 32"},
+    "nota": "Os dois limites valem para a(s) executora(s), 'respectivamente'. A mobilização da infraestrutura da proponente e cooperadas não é custeada pelo projeto (item 33)."
+  },
+  "contrapartida_plano_comunicacao": {"minimo": "10", "item": "Mód. 6, Seção 6.5.2, item 20"},
+  "prazos": {
+    "duracao_projeto_meses": {"valor": 48, "prorrogacao": 12, "item": "Mód. 4, Seção 4.2, item 14"},
+    "ods_odi_max_meses": {"valor": 60, "item": "Mód. 4, Seção 4.2, itens 14 e 17"},
+    "relatorio_final_auditoria_dias": {"valor": 60, "contagem": "após o fechamento da ODS e/ou ODI", "item": "Mód. 4, Seção 4.2, item 18"},
+    "pedido_revisao_dias": {"valor": 60, "contagem": "o texto não diz o marco inicial", "item": "Mód. 5, Seção 5.6.7, item 147"},
+    "recurso_dias": {"valor": 10, "contagem": "a contar da publicação do Despacho no Diário Oficial da União", "item": "Mód. 5, Seção 5.6.7, item 149"},
+    "auditoria_gppdi_dias": {"valor": 90, "contagem": "a partir do final da vigência do PEQuI", "item": "Mód. 5, Seção 5.6.4, item 109"},
+    "aviso_evento_dias": {"valor": 30, "contagem": "antecedência mínima para comunicar e convidar a ANEEL", "item": "Mód. 6, Seção 6.4.1, item 11"},
+    "guarda_documentos_anos": {"valor": 10, "contagem": "da aprovação da prestação de contas de cada projeto ou ação", "item": "Mód. 5, Seção 5.1, item 3"},
+    "sigilo_anos": {"valor": 5, "contagem": "da solicitação da restrição (salvo registro de PI)", "item": "Mód. 6, Seção 6.3, item 8"}
+  },
+  "monitoramento": {
+    "trimestral": {"item": "Mód. 4, Seção 4.3.1, item 20",
+                   "datas": [{"trimestre": 1, "dia": "05-15", "ano": "mesmo"}, {"trimestre": 2, "dia": "08-15", "ano": "mesmo"},
+                             {"trimestre": 3, "dia": "11-15", "ano": "mesmo"}, {"trimestre": 4, "dia": "02-15", "ano": "seguinte"}]},
+    "anual": {"item": "Mód. 4, Seção 4.3.2, itens 27, 29 e 33", "dia": "03-31", "ano": "seguinte",
+              "relatorios": ["gerencial (responsável legal)", "movimentação financeira (contador e responsável legal)", "Resultados-Chave — KRs (responsável legal)"]},
+    "quinquenal": {"item": "Mód. 4, Seção 4.3.3, itens 35 a 37", "nota": "Último relatório do primeiro PEQuI até 31/03/2029, referente a 2028 (item 37)."}
+  },
+  "ampere": {
+    "item": "Mód. 4, Seção 4.4.1, itens 42 a 44, Equação 1",
+    "formula": "AMPERE = Σ w_i · r_i, com r_i = a_i / m_i, Σ w_i = 1 e r_i ≥ 0",
+    "texto": "o índice AMPERE é calculado, por meio da soma de cada atributo, normalizado pela sua meta, multiplicado pelo seu respectivo peso",
+    "nota": "Atributos, metas e pesos são definidos no PEQuI (item 43 e 52), fora dos acervos: informe-os com a fonte. A Equação 1 está em caixa de texto no .docx; a fórmula segue o texto do item 44."
+  },
+  "ampara": {
+    "item": "Mód. 4, Seção 4.4.2, itens 45 a 49, Equações 2 a 9",
+    "metodo": "TOPSIS",
+    "passos": [
+      "1. Matriz de decisão com os atributos a_ij de cada empresa (Eq. 2)",
+      "2. Normalização: r_ij = a_ij / raiz(Σ_i a_ij²) (Eq. 3)",
+      "3. Ponderação: v_ij = w_j · r_ij (Eqs. 4 e 5)",
+      "4. SIP-O = melhor valor de cada atributo (máximo se benefício, mínimo se custo); SIN-I = pior (Eq. 6)",
+      "5. Distâncias euclidianas D+ (à SIP-O) e D− (à SIN-I) (Eq. 7)",
+      "6. Proximidade relativa C* = D− / (D+ + D−) (Eq. 8)",
+      "7. Ordenação decrescente de C* (Eq. 9)"
+    ],
+    "nota": "Compara empresas da mesma faixa de ROL e segmento (itens 46 e 49). Atributos e pesos vêm do PEQuI (item 52). Cooperados: indicadores financeiros proporcionais ao investimento, não financeiros iguais para todos (item 50)."
+  }
+}

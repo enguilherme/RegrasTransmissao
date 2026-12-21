@@ -100,6 +100,7 @@ def data_iso(s: str) -> dt.date:
 
 MAPA = TSV.parent / "mapa-temas.md"
 PRORET_TSV = TSV.parent / "proret_vigentes.tsv"
+PARAMETROS_PROPDI = "parametros_propdi.json"
 PAGINA_PRORET = "https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/proret"
 HISTORICO_PRORET = ("https://git.aneel.gov.br/publico/centralconteudo/-/raw/main/procreg/proret/"
                     "historico_de_atualizacoes_submodulos_proret.pdf")
@@ -186,6 +187,15 @@ def status_indices(hoje: dt.date):
     if futuras:
         aviso += " Programadas: " + "; ".join(f"{s} v{v} em {d:%d/%m/%Y}" for d, s, v in futuras) + "."
     r.append((PRORET_TSV.name, pinst, aviso))
+    pd = json.loads((TSV.parent / PARAMETROS_PROPDI).read_text(encoding="utf-8"))
+    data = dt.date.fromisoformat(pd["conferido_em"])
+    dias = (hoje - data).days
+    aviso = (f"Parâmetros do PROPDI: rev. {pd['revisao']} ({pd['instrumento']}), conferidos em {data:%d/%m/%Y} "
+             f"(há {dias} {'dia' if dias == 1 else 'dias'}).")
+    if dias > VALIDADE_DIAS:
+        aviso = (f"ATENÇÃO: {aviso} Passou de {VALIDADE_DIAS} dias: confira na página do PROPDI se houve resolução "
+                 "que alterou os anexos antes de usar calcular_propdi.py.")
+    r.append((PARAMETROS_PROPDI, data, aviso))
     return r
 
 

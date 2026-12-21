@@ -24,10 +24,20 @@ Páginas temáticas da ANEEL ligadas aos programas (sem os procedimentos no cont
 - Programa de Eficiência Energética (PEE): https://www.gov.br/aneel/pt-br/assuntos/programa-de-eficiencia-energetica
 - Programa de Pesquisa, Desenvolvimento e Inovação: https://www.gov.br/aneel/pt-br/assuntos/programa-de-pesquisa-desenvolvimento-e-inovacao (a página cita manuais, plano estratégico e relatórios)
 
+## PROPDI — conteúdo indexado
+
+Os Módulos 1 a 6 do PROPDI (Anexos I a VI da REN nº 1.045/2022, rev. 1 — REN nº 1.074/2023, vigente desde 01/10/2023; Anexo IV consolidado, com marcação da REN nº 1.184/2026 no item 58 c) foram lidos em 21/12/2026:
+- `propdi.md`: resumo item a item, com o que interessa à transmissora;
+- `parametros_propdi.json`: percentuais, limites, prazos e fórmulas com o item de cada um;
+- `scripts/calcular_propdi.py`: mínimo regional, saldo, limites de 5%, prazos, AMPERE e AMPARA.
+
+Falta o **Módulo 7 (Período de Transição)** e o texto dos artigos da própria REN nº 1.045/2022: para projetos de regulamentações anteriores, peça o texto.
+
 ## O que a skill pode afirmar
 
 - Que o PROPEE foi aprovado pela REN nº 920/2021 e o PROPDI pela REN nº 1.045/2022, segundo a página da ANEEL.
-- Nada sobre a estrutura em módulos, os percentuais, as regras de projeto, de prestação de contas ou de avaliação **sem ler o texto** (PROPDI: na página do leis.org acima; PROPEE: no PDF): este índice ainda não traz o conteúdo dos procedimentos, e alterações posteriores às duas RENs não aparecem na página da ANEEL.
+- PROPDI: o que está em `propdi.md`, citando módulo, seção e item (numeração reconstruída do .docx; transcreva o item da fonte antes de usá-lo em disputa formal).
+- PROPEE: nada sobre a estrutura em módulos, os percentuais ou as regras **sem ler o texto** (PDF da pessoa): este índice não traz o conteúdo dele.
 - O tratamento tarifário de P&D e EE está no **Proret, Submódulo 5.6** (`aneel-proret.md`).
 
 ## Acesso ao texto

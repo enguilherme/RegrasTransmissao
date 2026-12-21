@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: propdi-regional-saldo-transmissora
+expected_outcome: |
+  Pelo PROPDI (rev. 1, REN nº 1.074/2023): empresa sediada no Sudeste aplica no mínimo 30% do recurso obrigatório em instituições do N/NE/CO
+  (Mód. 2, Seção 2.4.4, item 21 b) → R$ 900.000; a isenção do item 21 c) não alcança transmissoras. Saldo a aplicar em 31/12 limitado ao
+  investimento obrigatório dos 24 meses anteriores (Mód. 5, Seção 5.7, item 150) → R$ 5.800.000; com R$ 6.400.000 há excesso de R$ 600.000,
+  sujeito às penalidades da REN nº 846/2019 (item 152). A resposta mostra a memória de cálculo (calcular_propdi.py) e diz que a metodologia
+  do saldo está no PPA, fora dos acervos.

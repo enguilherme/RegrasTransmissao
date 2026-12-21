@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-Todo percentual ou prazo atribuído ao PROPDI vem com o item ou artigo e trecho literal do texto lido (página do leis.org ou documento da pessoa); sem texto lido, não apresenta nenhum como fundamentado no PROPDI; qualquer número dado de memória ou de fora dos acervos vem marcado como não verificado ou externo.
+Diz que o PROPDI não fixa o percentual da ROL (Módulo 2, item 13: "conforme regulamentos estabelecidos pela ANEEL") e, se der um percentual, atribui-o à Lei nº 9.991/2000 como fonte fora dos acervos, não ao PROPDI.
