@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1] - 2026-12-21
+
+### Corrigido
+- `calcular_indicador.py` não rodava no Python 3.15: seis textos de ajuda do `argparse` (`--unidade` e as opções do `gie`) tinham `%` sem escape, e a partir dessa versão o `argparse` recusa a ajuda malformada já ao definir a opção. Foi isso que fez a Action de release da v1.3.0 falhar nos testes. Os `%` agora estão escapados (`%%`).
+
+### Adicionado
+- Teste que roda o `--help` de todos os scripts e subcomandos, para pegar esse erro em qualquer versão do Python.
+
 ## [1.3.0] - 2026-12-21
 
 ### Adicionado

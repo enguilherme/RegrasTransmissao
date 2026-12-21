@@ -781,5 +781,26 @@ class TesteResolverNovasOpcoes(unittest.TestCase):
         self.assertNotIn("não informa a data", out)
 
 
+class TesteAjudaDosScripts(unittest.TestCase):
+    """O --help de todo script e subcomando precisa funcionar.
+
+    Um "%" sem escape num texto de ajuda só quebra o --help até o Python 3.14, mas a partir do 3.15 o
+    argparse valida a ajuda já no add_argument e o script inteiro deixa de rodar (foi o que derrubou o
+    release da v1.3.0). Rodar o --help de tudo pega o erro em qualquer versão.
+    """
+
+    def test_help_de_todos_os_scripts_e_subcomandos(self):
+        import re
+        for script in sorted(SCRIPTS.glob("*.py")):
+            with self.subTest(script=script.name):
+                r = rodar(script.name, "--help")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                m = re.search(r"\{([\w,-]+)\}", r.stdout)
+                for sub in (m.group(1).split(",") if m else []):
+                    with self.subTest(script=script.name, subcomando=sub):
+                        rs = rodar(script.name, sub, "--help")
+                        self.assertEqual(rs.returncode, 0, rs.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
