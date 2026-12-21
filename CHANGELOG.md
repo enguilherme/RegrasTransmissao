@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0] - 2026-12-21
+
+### Adicionado
+- Calculadora de Parcela Variável `scripts/calcular_pv.py` (PVI e PVRO): memória de cálculo em Markdown ou JSON, faixas de fator K por evento ou acumuladas no mês, fator de redução para restrição operativa, teto, eventos excluídos e eventos que atravessam a virada do mês. Não traz parâmetros normativos embutidos e recusa calcular sem a fonte de cada um.
+- Calculadora de prazos `scripts/calcular_prazo.py`: vencimento em dias corridos e úteis, dias entre duas datas, feriados nacionais (com Sexta-feira Santa pela Páscoa), pontos facultativos e feriados locais opcionais.
+- `resolver_vigente.py --tema`: do assunto da pergunta aos documentos do mapa de temas, com a revisão vigente de cada submódulo.
+- `resolver_vigente.py --status`: data e idade de todos os índices; `--vigentes` esconde revisões superadas.
+- Guia `references/calculos.md` com o fluxo de cálculo e o formato de entrada.
+- README: seção "Comandos por funcionalidade".
+- 31 testes novos (`tests/test_calculos.py`) e 2 evals novos (cálculo de PVI com dados e vencimento de prazo).
+
+### Alterado
+- `SKILL.md`: tabela de ferramentas, seção "Cálculos" e descrição que menciona os cálculos.
+- Eval `calculo-pvi`: novo critério contra fatores de memória.
+
 ## [1.1.0] - 2026-12-21
 
 ### Adicionado

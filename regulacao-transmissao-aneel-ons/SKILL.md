@@ -1,6 +1,6 @@
 ---
 name: regulacao-transmissao-aneel-ons
-description: Responde perguntas sobre as Regras dos Serviços de Transmissão da ANEEL (RSTE, REN 905/2020), os Procedimentos de Rede do ONS, o Manual de Procedimentos da Operação (MPO) e as Referências/casos de referência do ONS, usando somente a versão vigente e citando documento, revisão, vigência e item. Use sempre que a pergunta envolver Parcela Variável, PVI/PVRO, RAP, indisponibilidade, desligamentos e intervenções, submódulos (SM x.y), indicadores 9.x, requisitos de LT/SE/proteção, Termo de Liberação, instruções de operação (IO), rotinas (RO), MOPs ou a relação transmissora–ONS–ANEEL, mesmo sem citar a norma pelo nome.
+description: Responde perguntas sobre as Regras dos Serviços de Transmissão da ANEEL (RSTE, REN 905/2020), os Procedimentos de Rede do ONS, o Manual de Procedimentos da Operação (MPO) e as Referências/casos de referência do ONS, usando somente a versão vigente e citando documento, revisão, vigência e item; também calcula Parcela Variável (PVI/PVRO), vencimento de prazos em dias úteis ou corridos e indicadores, com memória de cálculo. Use sempre que a pergunta envolver Parcela Variável, PVI/PVRO, RAP, indisponibilidade, desligamentos e intervenções, submódulos (SM x.y), indicadores 9.x, requisitos de LT/SE/proteção, Termo de Liberação, instruções de operação (IO), rotinas (RO), MOPs ou a relação transmissora–ONS–ANEEL, mesmo sem citar a norma pelo nome.
 ---
 
 # Regulação da transmissão — ANEEL (RSTE) e ONS (PR, MPO, Referências)
@@ -18,14 +18,27 @@ Esta skill transforma uma pergunta regulatória ou operativa em uma resposta fun
 
 Fora desses quatro acervos (outras resoluções, contratos de concessão, despachos, notas técnicas, sites de terceiros, versões históricas), não use como fundamento. Se a resposta depender de algo de fora — por exemplo, o valor da RAP está no contrato de concessão, ou a pergunta é sobre a regra de 2019 — diga isso claramente, responda a parte que os acervos cobrem e indique qual documento externo seria necessário. Não preencha a lacuna com memória.
 
+## Ferramentas
+
+Scripts em `scripts/`, relativos ao diretório desta skill (rode a partir dele ou use o caminho completo). Todos usam só a biblioteca padrão do Python 3.
+
+| Para | Comando |
+|---|---|
+| Achar os documentos de um assunto, já com a revisão vigente | `python3 scripts/resolver_vigente.py --tema "<assunto>"` |
+| Revisão vigente de um submódulo ou módulo | `python3 scripts/resolver_vigente.py <6.7 \| 9 …> [--data AAAA-MM-DD] [--vigentes]` |
+| Procurar submódulo pelo título | `python3 scripts/resolver_vigente.py --busca "<termo>"` |
+| Idade de todos os índices | `python3 scripts/resolver_vigente.py --status` |
+| Calcular PVI/PVRO com memória de cálculo | `python3 scripts/calcular_pv.py <entrada.json>` (modelo: `--modelo`) |
+| Vencimento de prazo em dias corridos e úteis | `python3 scripts/calcular_prazo.py <AAAA-MM-DD> <dias>` |
+
 ## Fluxo de resposta
 
-1. **Classifique a pergunta** e escolha os documentos em `references/mapa-temas.md`. Perguntas sobre dinheiro, prazo ou responsabilidade quase sempre precisam de um documento ANEEL **e** um do ONS.
+1. **Classifique a pergunta** e escolha os documentos em `references/mapa-temas.md` (atalho: `resolver_vigente.py --tema "<assunto>"` mostra a linha do mapa e as revisões vigentes dos submódulos dela). Perguntas sobre dinheiro, prazo ou responsabilidade quase sempre precisam de um documento ANEEL **e** um do ONS.
    - Cuidado com siglas de dois sentidos. **RAP** pode ser a Receita Anual Permitida (RSTE Mód. 4; o valor está no contrato de concessão) ou o Relatório de Análise de Perturbação (SM 6.3). Decida pelo contexto ("desconto na RAP" × "emitir o RAP após a perturbação"); se o contexto não resolver, pergunte antes de abrir documentos.
 
 2. **Confirme a vigência.**
    - Procedimentos de Rede: rode `python3 scripts/resolver_vigente.py <submódulo>` (ou `--busca <termo>`; `--data AAAA-MM-DD` para outra data). O caminho `scripts/` é relativo ao diretório desta skill: rode a partir dele ou use o caminho completo. O script escolhe, para cada tipo de documento (RS, OP, PR, CR, RQ, IN…), a revisão com vigência já iniciada e marca as programadas e superadas. Tire revisão, data de vigência e link da saída dele, não da memória.
-   - O script mostra a data do instantâneo e imprime uma linha começando com **"ATENÇÃO"** quando o índice passou de 60 dias: nesse caso, ou se a pessoa mencionar uma revisão que não aparece no índice, reabra a página-fonte e confira antes de citar. Os demais índices (RSTE, MPO, Referências) trazem a data no topo do arquivo; aplique a mesma regra. Documento do MPO: sempre confira na hora (muda toda semana).
+   - O script mostra a data do instantâneo e imprime uma linha começando com **"ATENÇÃO"** quando o índice passou de 60 dias: nesse caso, ou se a pessoa mencionar uma revisão que não aparece no índice, reabra a página-fonte e confira antes de citar. Para a RSTE, o MPO e as Referências, `--status` mostra a idade de cada índice; aplique a mesma regra. Documento do MPO: sempre confira na hora (muda toda semana).
    - Uma revisão já aprovada mas com vigência futura não é a vigente; mencione-a como "programada" se mudar a resposta.
 
 3. **Leia o texto vigente**, não responda pelo título.
@@ -58,7 +71,14 @@ Comece pela resposta direta (1–3 frases). Depois:
 Exemplo de linha de fundamento:
 `ONS — Submódulo 9.2 (Indicadores de desempenho de equipamentos e LTs…), IN, rev. 2020.12, vigente desde 01/01/2021, item 2: define o TDFFLT como a taxa de desligamentos forçados de linhas por 100 km…`
 
-Mantenha cálculos (PV, indicadores) em código ou passo a passo explícito com a fórmula citada do documento, e mostre as premissas. Se faltar um dado de entrada (ex.: pagamento base, duração, franquia aplicável), pergunte ou explicite a premissa adotada.
+## Cálculos
+
+Quando a pergunta pedir um número (valor de PVI/PVRO, data de vencimento de um prazo, valor de indicador), leia `references/calculos.md` antes de calcular. Em resumo:
+
+- **Parâmetros só do documento vigente.** Fatores K, faixas de duração, exclusões e teto vêm do Módulo 4 da RSTE (e a apuração, do SM 6.7), com o item. `calcular_pv.py` não tem nenhum desses valores embutido e recusa calcular sem a fonte. Se a pessoa informar um parâmetro, registre como "informado pela pessoa, não conferido no documento".
+- **Dados do caso vêm da pessoa.** Pagamento base, horários e classificação dos eventos: pergunte o que faltar. A classificação de um evento (programado, outros, excluído) é interpretação; marque-a como tal.
+- **Mostre a memória de cálculo** gerada pelo script (premissas com fonte, fórmula, eventos, resultado) depois do Fundamento. Se a fórmula do documento não couber na estrutura do script, faça a conta passo a passo em código seguindo a fórmula transcrita.
+- **Prazos:** `calcular_prazo.py` dá o vencimento em dias corridos e em dias úteis (feriados nacionais; estaduais e municipais com `--feriado`). Se o documento não disser qual vale, mostre as duas datas e aponte a ambiguidade.
 
 ## Limites
 
