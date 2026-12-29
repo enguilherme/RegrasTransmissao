@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.5.0] - 2026-12-29
+## [1.4.2] - 2026-12-29
 
 ### Adicionado
 - Índice de obrigações e prazos (`references/obrigacoes.tsv`), com 158 itens da RSTE, dos quadros de prazos dos Procedimentos de Rede (documentos RS) e do PROPDI. Cada um traz regra, marco, documento, revisão e quadro ou item.
