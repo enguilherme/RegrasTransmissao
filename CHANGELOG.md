@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.4.2] - 2026-12-29
+
+### Adicionado
+- Índice de obrigações e prazos (`references/obrigacoes.tsv`), com 158 itens da RSTE, dos quadros de prazos dos Procedimentos de Rede (documentos RS) e do PROPDI. Cada um traz regra, marco, documento, revisão e quadro ou item.
+- `scripts/consultar_obrigacoes.py`: procura por palavra, tema ou documento; calcula a data-limite a partir do marco, para frente ou para trás; monta o calendário do mês, do ano ou dos próximos dias; avisa quando a revisão do documento mudou.
+- `scripts/conferir_citacoes.py`: compara a revisão, a versão e a vigência citadas num texto com os índices.
+- `references/rste-itens.md`: itens, prazos e percentuais dos Módulos 1 a 6 da RSTE, incluindo ressarcimentos do Módulo 3, periodicidades de manutenção e fatores de emergência de linhas do Módulo 4 e a correspondência de itens entre as seções do Módulo 5.
+- Tipo `conv_cancelamento_menos_5_dias` na calculadora de PV (FT – Conversora, Seção 4.3, item 6.9).
+- `--status` mostra a idade do índice de obrigações e os documentos que mudaram de revisão.
+- 40 testes e 4 evals: calendário do mês, prazo do RAF, receita com pendências (TLP) e periodicidade da termografia.
+
+### Corrigido
+- `mapa-temas.md`: a BDIT agora aponta para o SM 7.3, o CPST para o SM 8.1 e o PAR para o SM 3.1. Há linhas novas para obrigações, compartilhamento, conexão de terceiros e ADS.
+- `rste-parcela-variavel.md`: faltavam os itens 6.8 a 6.10 (os itens 6.1 a 6.7 não valem para a FT – Conversora), 3.7.3 (relatório de queimadas até 31/12), 3.2, 3.6 e 2.1.2.
+
+### Alterado
+- `SKILL.md`: o fluxo ganhou uma conferência final das citações e das exceções, e a resposta passa a dizer quando a base foi só um resumo da skill. PMI entra nas siglas de dois sentidos.
+- A manutenção dos índices saiu do `SKILL.md` e foi para `references/manutencao-indices.md`.
+
 ## [1.4.1] - 2026-12-21
 
 ### Alterado

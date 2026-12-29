@@ -35,9 +35,9 @@ Tipos de evento da PVI/PVRO (o código vai em `--evento TIPO,…`):
 | `manutencao_20_a_30h` | Manutenção preventiva cadastrada, período acima de 20 h e até 30 h | 1 | 5.3.3 |
 | `restricao` | Restrição operativa (PVRO, Eq. 4) — use `reducao=` com a fração da capacidade restrita | 1 | 4.3 |
 
-Para FT – Conversora (`--rste CONVERSORA`, PVC, Eq. 5): `conv_programada` (5), `conv_programada_excedente` (7,5), `conv_urgencia` (25 até 300 min, depois 5), `conv_outras` (75 até 300 min, depois 5), `conv_outras_durante_programada` (5), `conv_ppm_excedente` (1). Use `reducao=` com P/Pnom; o adicional de 0,025 por minuto entra sozinho.
+Para FT – Conversora (`--rste CONVERSORA`, PVC, Eq. 5): `conv_programada` (5), `conv_programada_excedente` (7,5), `conv_urgencia` (25 até 300 min, depois 5), `conv_outras` (75 até 300 min, depois 5), `conv_outras_durante_programada` (5), `conv_ppm_excedente` (1), `conv_cancelamento_menos_5_dias` (20% do período programado, item 6.9). Use `reducao=` com P/Pnom; o adicional de 0,025 por minuto entra sozinho.
 
-Três tipos dependem de interpretação (o item não diz o fator ou só fixa parte dele): `urgencia` após 300 min, `programado_nao_utilizado` e `cancelamento_menos_5_dias`. A memória de cálculo lista as interpretações adotadas; repita-as na resposta como "Interpretação:".
+Quatro tipos dependem de interpretação (o item não diz o fator ou só fixa parte dele): `urgencia` após 300 min, `programado_nao_utilizado`, `cancelamento_menos_5_dias` e `conv_cancelamento_menos_5_dias`. A memória de cálculo lista as interpretações adotadas; repita-as na resposta como "Interpretação:".
 
 ### 3. Junte os dados do caso
 
@@ -46,7 +46,7 @@ Pergunte o que faltar; não invente:
 - **Pagamento base (PB)** mensal da FT, do mês de início do evento (item 4.2). Não está nos acervos (vem do AVC do ONS, do contrato ou da transmissora): peça e registre a fonte.
 - **Família da FT** no Anexo I (tipo de equipamento, tensão e, para LT, extensão). Se a concessão tiver Ko/Kp próprios no contrato (item 2.1.4), use `--ko`/`--kp` com `--fonte-fatores`.
 - **Eventos**: início e fim (ou minutos), tipo e, para restrição ou conversora, a fração da capacidade afetada. Trechos da mesma indisponibilidade em linhas diferentes recebem o mesmo `grupo=` para a contagem dos 300 minutos continuar.
-- **Isenções** (itens 5.1 a 5.20) e critérios especiais (itens 3.6, 3.7, 6.1 a 6.7): marque o evento como excluído e cite o item (`"excluido": true, "motivo_exclusao": "item 5.1 — solicitado pelo ONS"`). A classificação de cada evento é interpretação.
+- **Isenções** (itens 5.1 a 5.20) e critérios especiais (itens 3.6, 3.7 e 6.1 a 6.7; os itens 6.1 a 6.7 não valem para a FT – Conversora, que segue 6.9 e 6.10): marque o evento como excluído e cite o item (`"excluido": true, "motivo_exclusao": "item 5.1 — solicitado pelo ONS"`). A classificação de cada evento é interpretação.
 - **Limites de 12 meses** (item 4.5 b, c, d), se a pessoa tiver os dados: soma dos PB da FT e PV já descontada nos 12 meses; RAP da concessão e PVI+PVRO já descontadas. Sem eles, o script aplica só o limite a) (50% do PB no mês, com saldo deslocado) e avisa.
 
 ### 4. Rode

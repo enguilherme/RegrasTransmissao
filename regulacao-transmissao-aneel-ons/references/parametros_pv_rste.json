@@ -4,7 +4,7 @@
   "revisao": "2",
   "instrumento": "REN ANEEL nº 1.137/2025",
   "vigente_desde": "2025-10-30",
-  "conferido_em": "2026-12-21",
+  "conferido_em": "2026-12-29",
   "pdf": "https://git.aneel.gov.br/publico/centralconteudo/-/raw/main/procreg/regtransm/modulo04/mod04_prestacao_servicos_rev02.pdf",
   "minutos_por_dia": 1440,
   "limiar_ko_min": 300,
@@ -93,7 +93,8 @@
     "conv_urgencia": {"descricao": "Indisponibilidade de urgência", "faixas": [{"ate_min": 300, "k": 25}, {"k": 5}], "item": "4.4.2"},
     "conv_outras": {"descricao": "Outras indisponibilidades", "faixas": [{"ate_min": 300, "k": 75}, {"k": 5}], "item": "4.4.3"},
     "conv_outras_durante_programada": {"descricao": "Outras indisponibilidades durante indisponibilidade programada sem redução de capacidade, com riscos informados na programação", "faixas": [{"k": 5}], "item": "4.4.4"},
-    "conv_ppm_excedente": {"descricao": "Indisponibilidade programada no período preferencial de manutenção que excede a isenção de 80 horas equivalentes (até 40 horas equivalentes)", "faixas": [{"k": 1}], "item": "5.18.3"}
+    "conv_ppm_excedente": {"descricao": "Indisponibilidade programada no período preferencial de manutenção que excede a isenção de 80 horas equivalentes (até 40 horas equivalentes)", "faixas": [{"k": 1}], "item": "5.18.3"},
+    "conv_cancelamento_menos_5_dias": {"descricao": "Cancelamento pela transmissora, com menos de 5 dias de antecedência, de indisponibilidade programada (informe o período programado inteiro e a redução prevista)", "faixas": [{"k": 1}], "adicional": 0.005, "item": "6.9 (PVC sobre 20% do período programado; ver exceção em 6.10)", "interpretacao": "O item não diz qual K usar; adotado K = 5 da indisponibilidade programada (item 4.4.1). Os 20% do período entram como 20% de K e de 0,025."}
   },
   "adicional_pvc": 0.025,
   "limites": {

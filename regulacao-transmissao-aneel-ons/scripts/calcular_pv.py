@@ -194,7 +194,8 @@ def parametros_rste(par: dict) -> dict:
         faixas = []
         for fx in t["faixas"]:
             faixas.append({"k": str(resolver_k(fx["k"], ko, kp)), **({"ate_min": fx["ate_min"]} if "ate_min" in fx else {})})
-        fatores[tipo] = {"faixas": faixas, "fonte": fonte_rste(p, t["item"]), "adicional": str(adicional),
+        fatores[tipo] = {"faixas": faixas, "fonte": fonte_rste(p, t["item"]),
+                         "adicional": str(t.get("adicional", adicional)),
                          "descricao": t["descricao"]}
         if t.get("interpretacao"):
             interpretacoes[tipo] = f"{tipo} (item {t['item'].split(' ')[0]}): {t['interpretacao']}"

@@ -1,6 +1,6 @@
 # RSTE — Parcela Variável (Módulo 4, Seção 4.3 – Qualidade)
 
-Resumo de navegação da **revisão 2 do Módulo 4** (REN ANEEL nº 1.137/2025, **vigente desde 30/10/2025**), conferido no PDF em **21/12/2026**. Os mesmos parâmetros estão em `parametros_pv_rste.json`, que a calculadora usa.
+Resumo de navegação da **revisão 2 do Módulo 4** (REN ANEEL nº 1.137/2025, **vigente desde 30/10/2025**), conferido no PDF em **29/12/2026**. Os mesmos parâmetros estão em `parametros_pv_rste.json`, que a calculadora usa.
 
 Este arquivo indica **onde** está cada regra e resume o que ela diz. Para fundamentar uma resposta, cite o item e, sempre que possível, confira a redação no PDF vigente (link em `aneel-rste.md`). Antes de usar, confira em `aneel-rste.md` (ou na página da ANEEL) se o Módulo 4 ainda está na revisão 2: se houver revisão nova, este resumo pode estar superado.
 
@@ -16,8 +16,9 @@ Este arquivo indica **onde** está cada regra e resume o que ela diz. Para funda
 
 - O ONS apura cada evento com duração **igual ou superior a 1 minuto** (3.1).
 - FT com instalações de mais de uma concessão: desconto na parcela da transmissora responsável pelo evento (3.1.5).
-- Equipamento reserva remunerado: em vez da PVI, desconta-se a parcela da RAP do equipamento (3.6).
-- Queimada ou incêndio florestal: aplica-se PVI ou PVRO; restrição de 100% se impedir o uso de FT disponível; recontabilização possível nos casos de 3.7.4 e 3.7.5 (3.7).
+- FT – Conversora: a transmissora informa ao ONS o início, o término e a redução de capacidade de cada indisponibilidade (3.2).
+- Equipamento reserva remunerado: a transmissora informa ao ONS o uso, a indisponibilidade e o retorno (3.6). Em vez da PVI, desconta-se a parcela da RAP do equipamento substituído, enquanto não estiver em uso, ou a do reserva, enquanto indisponível (3.6.1). Reserva informado como disponível que não puder ser usado: o período aumenta (3.6.2).
+- Queimada ou incêndio florestal: aplica-se PVI ou PVRO; restrição de 100% se impedir o uso de FT disponível; recontabilização possível nos casos de 3.7.4 e 3.7.5. A transmissora com instalações em regiões de maior risco envia à ANEEL e ao ONS, **até 31 de dezembro**, relatório das ações planejadas e executadas (3.7.3).
 
 ## Fórmulas (item 4)
 
@@ -69,7 +70,9 @@ PVC = PB / (24·60·D) × Σi Σj dij × (0,025 + Kij × Pij / Pnom)
 | Outras | 75 nos primeiros 300 min; 5 depois | 4.4.3 |
 | Outras, durante programada sem redução de capacidade, com riscos informados | 5 | 4.4.4 |
 
-Indisponibilidades simultâneas: considera-se a parcela incremental de redução (4.4.5). Duração equivalente e disponibilidade anual: itens 3.4 e 3.5.
+Indisponibilidades simultâneas: considera-se a parcela incremental de redução (4.4.5). Duração equivalente e disponibilidade anual: itens 3.4 e 3.5; o ONS envia a disponibilidade anual à ANEEL até 31 de março (2.1.2).
+
+Cancelamento pela transmissora com menos de 5 dias de antecedência: PVC sobre **20% do período programado**, com a redução de capacidade prevista (6.9). O ONS pode dispensar com relatório técnico de clima adverso (6.10).
 
 **PVA (item 4.1)**: atraso limitado a 90 dias; dias 1 a 60 a 25% do valor pro rata-dia do PB; dias 61 a 90 ao valor pro rata-dia; desconto em 18 parcelas iguais a partir da entrada em operação comercial (4.1.1); recontabilização se a ANEEL isentar a transmissora (4.1.2).
 
@@ -143,6 +146,8 @@ FT – Conversora: isenções próprias em 5.18 (período preferencial de manute
 | 6.5 | Cancelamento com menos de 5 dias: 20% do período programado |
 | 6.6 | ONS não viabiliza manutenção: reprogramação e possível ressarcimento por dano (6.6.1, 6.6.2) |
 | 6.7 | Caso fortuito ou força maior: requerimento com relatório técnico ao ONS; em FT-LT, prazos de recomposição antes de contar como outros desligamentos — queda ou dano de estrutura: 20 h + 40 h por estrutura (circuito simples) ou 50 h (circuito duplo); queda de cabo sem dano de estrutura: 8 h por fase ou para-raios e por vão (6.7.3); prorrogação em 6.7.3.1 |
+| 6.8 | Os itens 6.1 a 6.7 **não se aplicam à FT – Conversora** |
+| 6.9, 6.10 | FT – Conversora: cancelamento com menos de 5 dias e dispensa por clima adverso (veja PVC) |
 
 ## Liquidação (item 7)
 

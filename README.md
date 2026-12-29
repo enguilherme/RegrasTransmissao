@@ -24,7 +24,9 @@ Quando você faz uma pergunta regulatória ou operativa, a skill segue um fluxo 
 3. **Lê o texto vigente** no PDF oficial, em vez de responder de memória.
 4. **Resolve conflitos pela hierarquia**: ANEEL (RSTE, Proret, PROPDI) > Procedimentos de Rede > MPO > Referências.
 5. **Responde com citação verificável**: resposta direta, depois o fundamento com acervo, documento, tipo, revisão, data de vigência e item, com um trecho curto entre aspas e o link do PDF lido.
-6. **Calcula quando a pergunta pede um número**: Parcela Variável (PVI, PVRO, PVC e PVA) com memória de cálculo, vencimento de prazos em dias corridos e úteis, e indicadores (padrão de frequência de outros desligamentos, disponibilidade da FT – Conversora os indicadores dos Submódulos 9.1 a 9.7 do ONS, com item e equação) e as regras do PROPDI (mínimo regional, saldo, limites de despesas, prazos, AMPERE e AMPARA). Na PV, usa os fatores Ko e Kp do Anexo I e as regras da Seção 4.3 do Módulo 4 da RSTE (rev02, conferida no PDF), cada um com o seu item; para concessões com fatores próprios no contrato, aceita os fatores informados com a fonte.
+6. **Calcula quando a pergunta pede um número**: Parcela Variável (PVI, PVRO, PVC e PVA) com memória de cálculo, vencimento de prazos em dias corridos e úteis, e indicadores (padrão de frequência de outros desligamentos, disponibilidade da FT – Conversora, os indicadores dos Submódulos 9.1 a 9.7 do ONS, com item e equação) e as regras do PROPDI (mínimo regional, saldo, limites de despesas, prazos, AMPERE e AMPARA). Na PV, usa os fatores Ko e Kp do Anexo I e as regras da Seção 4.3 do Módulo 4 da RSTE (rev02, conferida no PDF), cada um com o seu item; para concessões com fatores próprios no contrato, aceita os fatores informados com a fonte.
+7. **Controla obrigações e prazos**: um índice com 158 prazos da RSTE, dos quadros de prazos dos Procedimentos de Rede e do PROPDI, cada um com documento, revisão e item. Responde "até quando", monta o calendário do mês ou do ano e avisa quando a revisão de um documento muda.
+8. **Confere as próprias citações** antes de responder: um script compara revisão e vigência citadas com os índices.
 
 Ela se recusa a usar fontes fora desses seis acervos. Se a resposta depender de outro documento (contrato de concessão, resolução homologatória, nota técnica, versão histórica), ela avisa e diz qual documento seria necessário.
 
@@ -40,6 +42,8 @@ regulacao-transmissao-aneel-ons/
 │   ├── aneel-propdi.md              # PROPDI: fonte (leis.org), como citar e como obter o texto
 │   ├── propdi.md                    # PROPDI Módulos 1 a 6 resumidos item a item
 │   ├── parametros_propdi.json       # PROPDI: percentuais, limites, prazos e fórmulas com o item (usado pela calculadora)
+│   ├── rste-itens.md                # RSTE Módulos 1 a 6: itens, prazos e percentuais de cada seção
+│   ├── obrigacoes.tsv               # obrigações e prazos: regra, marco, documento, revisão, quadro ou item
 │   ├── rste-parcela-variavel.md     # Mód. 4, Seção 4.3 (PV) resumida item a item
 │   ├── parametros_pv_rste.json      # Ko/Kp do Anexo I, tipos de evento, limites e isenções (usado pela calculadora)
 │   ├── indicadores_sm92.json        # fórmulas do SM 9.2-IN (rev. 2020.12) com item e equação
@@ -49,9 +53,12 @@ regulacao-transmissao-aneel-ons/
 │   ├── ons-mpo.md                   # como navegar o MPO e as MOPs
 │   ├── ons-referencias.md           # pacotes de referência dos SM 2.3 e 2.11
 │   ├── mapa-temas.md                # tema → documentos
-│   └── calculos.md                  # como calcular PV, prazos e indicadores
+│   ├── calculos.md                  # como calcular PV, prazos e indicadores
+│   └── manutencao-indices.md        # como atualizar cada índice
 ├── scripts/
 │   ├── resolver_vigente.py          # revisão vigente (PR e Proret), busca por tema/título, idade dos índices
+│   ├── consultar_obrigacoes.py      # obrigações por tema ou documento, data-limite e calendário
+│   ├── conferir_citacoes.py         # confere revisão e vigência citadas num rascunho
 │   ├── calcular_pv.py               # Parcela Variável (PVI, PVRO, PVC, PVA) com memória de cálculo
 │   ├── calcular_indicador.py        # frequência, conversora, Módulo 9 do ONS, GIE, VTCD, fórmula
 │   ├── calcular_prazo.py            # vencimento em dias corridos e úteis
@@ -61,6 +68,7 @@ regulacao-transmissao-aneel-ons/
 └── evals/                           # casos de teste da skill (não precisam ir no .zip)
 tests/
 ├── test_indices.py                  # resolver e consistência dos índices
+├── test_obrigacoes.py               # obrigações, conferidor de citações e guia da RSTE
 └── test_calculos.py                 # calculadoras e novas opções do resolver
 ```
 
@@ -121,6 +129,10 @@ Na conversa, basta perguntar: a skill escolhe e roda os scripts sozinha. Os coma
 | Versão vigente de submódulo do Proret | `python3 scripts/resolver_vigente.py --proret 9.3` | "Qual versão do Proret rege o reajuste da RAP?" |
 | Busca no Proret pelo título | `python3 scripts/resolver_vigente.py --proret --busca TUST` | "Onde o Proret trata da TUST?" |
 | Idade dos índices | `python3 scripts/resolver_vigente.py --status` | "Os índices da skill estão atualizados?" |
+| Obrigações e prazos por assunto | `python3 scripts/consultar_obrigacoes.py RAF` | "Quais os prazos do RAF?" |
+| Data-limite de uma obrigação | `python3 scripts/consultar_obrigacoes.py --id PE-12 --marco 2027-01-04` | "O ONS liberou o link do RAF em 04/01. Até quando entregamos?" |
+| Calendário de obrigações | `python3 scripts/consultar_obrigacoes.py --mes 2027-03` | "O que temos de entregar em março?" |
+| Conferir citações de um texto | `python3 scripts/conferir_citacoes.py rascunho.md` | "As revisões citadas nesta carta estão vigentes?" |
 | Regras de PV da RSTE (famílias, Ko/Kp, tipos, limites) | `python3 scripts/calcular_pv.py --regras LT-500kV` | "Quais os fatores Ko e Kp de uma LT 500 kV?" |
 | Cálculo de PVI/PVRO/PVC | `python3 scripts/calcular_pv.py --rste LT-500kV --pb 850000 --mes 2026-11 --evento "outros,390"` | "Calcule a PVI deste desligamento…" |
 | Cálculo de PVA | `python3 scripts/calcular_pv.py --pva 75 --pb 600000 --mes 2026-11` | "Quanto pagamos de PVA por 75 dias de atraso?" |
@@ -339,6 +351,24 @@ python3 scripts/calcular_prazo.py --feriados 2027            # feriados do ano
 
 A regra de contagem (úteis ou corridos, marco inicial, prorrogação) vem do documento que fixa o prazo. Quando ele não define, a skill mostra as duas datas e aponta a ambiguidade.
 
+### 6a. Obrigações e calendário (`consultar_obrigacoes.py`)
+
+Consulta `references/obrigacoes.tsv`. Cada item traz o prazo, o marco, o responsável, o fundamento e o link.
+
+```bash
+python3 scripts/consultar_obrigacoes.py --temas                       # temas do índice
+python3 scripts/consultar_obrigacoes.py --tema "termo de liberação"   # tudo de um tema
+python3 scripts/consultar_obrigacoes.py --doc "SM 4.2"                # tudo de um documento
+python3 scripts/consultar_obrigacoes.py contingência                  # por palavra
+python3 scripts/consultar_obrigacoes.py --id TL-08 --marco 2027-03-15 # antecedência: conta para trás
+python3 scripts/consultar_obrigacoes.py --id PE-12 --marco 2027-01-04 --feriado 2027-01-20
+python3 scripts/consultar_obrigacoes.py --mes 2027-03                 # datas fixas e mensais do mês
+python3 scripts/consultar_obrigacoes.py --ano 2027                    # calendário anual
+python3 scripts/consultar_obrigacoes.py --proximos 45                 # a partir de hoje
+```
+
+`--todos` inclui os prazos do ONS e dos usuários. O índice **não é exaustivo**: contrato de concessão, atos de outorga e resoluções fora dos acervos criam outras obrigações.
+
 ### 6b. PROPDI (`calcular_propdi.py`)
 
 Aplica as regras do PROPDI (rev. 1, REN 1.074/2023, vigente desde 01/10/2023), cada uma com módulo, seção e item, e gera memória de cálculo. O recurso obrigatório, o saldo e as metas e pesos do PEQuI vêm de quem pergunta; AMPERE e AMPARA recusam calcular sem `--fonte`.
@@ -351,6 +381,16 @@ python3 scripts/calcular_propdi.py despesas --contratado 1000000 --taxa-adm 4000
 python3 scripts/calcular_propdi.py prazos --inicio 2025-03-10 --fechamento-ods 2027-02-28 --publicacao-dou 2027-06-01 --ano 2026
 python3 scripts/calcular_propdi.py ampere --atributo "KR1:a=12,m=10,w=0.6" --atributo "KR2:a=3,m=4,w=0.4" --fonte "PEQuI 2023-2028"
 python3 scripts/calcular_propdi.py ampara --atributos "patentes:b,custo:c" --pesos 0.7,0.3 --empresa "A:4,50" --empresa "B:2,30" --fonte "PEQuI 2023-2028"
+```
+
+### 6c. Conferência de citações (`conferir_citacoes.py`)
+
+Lê um texto e compara a revisão e a vigência de cada citação com os índices. Sai com código 1 se houver erro. Não confere o número do item nem a transcrição.
+
+```bash
+python3 scripts/conferir_citacoes.py rascunho.md
+python3 scripts/conferir_citacoes.py - < rascunho.md
+python3 scripts/conferir_citacoes.py rascunho.md --data 2026-07-01    # vigência em outra data
 ```
 
 ### 7. Manutenção
@@ -379,8 +419,9 @@ python3 scripts/atualizar_proret.py pagina.html          # a partir da página s
 2. Atualize `references/pr_vigentes.tsv`, que é a única fonte de revisão, vigência e link, e a data na primeira linha dele (`# instantaneo: AAAA-MM-DD`). Se abrir o TSV numa planilha, preserve essa linha.
 3. Rode `python3 regulacao-transmissao-aneel-ons/scripts/gerar_indice_md.py` para regerar a lista de `ons-procedimentos-de-rede.md`. Se surgir um módulo novo, acrescente o nome dele em `MODULOS` no script.
 4. Proret: rode `python3 regulacao-transmissao-aneel-ons/scripts/atualizar_proret.py --baixar --check`; se acusar diferença, rode sem `--check`, confira o diff de `proret_vigentes.tsv` e atualize em `aneel-proret.md` o cabeçalho, a lista de módulos e as mudanças programadas. PROPDI: reabra a página do leis.org indicada em `aneel-propdi.md` e confira se há alteração posterior.
-5. Atualize os outros arquivos de referência que mudaram e a linha "Instantâneo levantado em" no topo de cada um.
-6. Rode os testes (abaixo) e registre a mudança no `CHANGELOG.md`.
+5. Obrigações: rode `python3 regulacao-transmissao-aneel-ons/scripts/resolver_vigente.py --status`. Ele lista os documentos de `obrigacoes.tsv` que mudaram de revisão; releia os quadros de prazos deles. O passo a passo de cada índice está em `references/manutencao-indices.md`.
+6. Atualize os outros arquivos de referência que mudaram e a linha "Instantâneo levantado em" no topo de cada um.
+7. Rode os testes (abaixo) e registre a mudança no `CHANGELOG.md`.
 
 ## Testes
 
@@ -390,17 +431,19 @@ python3 scripts/atualizar_proret.py pagina.html          # a partir da página s
 python3 -m unittest discover -s tests -v
 ```
 
-São 124 testes. Conferem:
+São 164 testes. Conferem:
 - o `resolver_vigente.py`: revisão vigente, programada e superada; busca; `--tema`, `--status` e `--vigentes`; datas inválidas; aviso de índice velho; `--proret` (Módulo 9, Fator X antes e depois de 01/01/2027, sufixo "A", busca, data anterior ao instantâneo) e o tema que resolve submódulos do Proret;
 - o `atualizar_proret.py` sobre uma página de exemplo: versão vigente, ato pelo nome do arquivo, versão programada, outros atos, cancelado e revogado;
 - as calculadoras, com resultados conferidos à mão: fatores do Anexo I da RSTE, tipos especiais (urgência, atraso, devolução antecipada), PVC com adicional, PVA, limites do item 4.5 com saldo deslocado, fatores próprios com fonte, faixas por evento e acumuladas no mês, evento na virada do mês, eventos excluídos, recusa sem fonte, padrão de frequência (janela, tipos que contam e não contam), DEI e disponibilidade da conversora, indicadores do SM 9.2 (ponderações por potência e extensão, ano bissexto), indicadores dos SM 9.1 e 9.3 a 9.7 (um ou mais por submódulo, faixas do CIPER e do SM, patamar do SEPERACM, minutos e dias do mês, dados incoerentes recusados), GIE (visões SIN e Estado, limites das faixas, feriado, capital), classificação de VTCD, avaliação segura de fórmulas, dias úteis com feriados e Páscoa;
 - o `calcular_propdi.py`: mínimo regional (Sudeste, Nordeste, isenção que não alcança transmissora), saldo de 24 e 36 meses e janela mensal, limites de 5%, prazos e calendário de monitoramento, AMPERE e AMPARA (TOPSIS conferido à mão), recusa sem fonte;
+- o índice de obrigações: campos, regra de prazo coerente com o texto, revisões vigentes na data da conferência, datas contadas à mão (dias úteis para frente e para trás, horas, meses com tolerância, prorrogação, feriado local) e calendário;
+- o conferidor de citações: revisão, vigência e versão certas e erradas, documento inexistente, versão programada;
 - o `--help` de todos os scripts e subcomandos (um `%` sem escape na ajuda quebra o script no Python 3.15);
 - as fontes oficiais: os seis acervos e as fontes da ANEEL (repositório para RSTE e Proret, leis.org para o PROPDI) iguais no `SKILL.md`, no README e nos arquivos de referência, sem o PROPEE;
 - o formato da resposta: o intervalo de frases da resposta direta no `SKILL.md` é o mesmo dos critérios dos evals;
 - a consistência dos índices: campos do TSV, lista do `.md` em dia com o TSV, ato do Proret igual ao do nome do arquivo e uma versão vigente por submódulo, submódulos citados no mapa de temas, exemplo do `SKILL.md`.
 
-**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 23 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos, PVA, padrão de frequência, TDFFLT, GIE, SEPERACM do ERAC, vencimento de prazo, versão do Proret para o reajuste da RAP e percentual e prazo do PROPDI (o percentual está na lei, não no PROPDI) mínimo regional e saldo de PDI de uma transmissora e pergunta sobre o PROPEE, que está fora dos acervos. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação) e, nos casos de PV, os itens e valores conferidos na Seção 4.3 do Módulo 4 (rev02).
+**Evals da skill** (`regulacao-transmissao-aneel-ons/evals/`): 27 perguntas reais, uma pasta por caso, com o resultado esperado (`case.yaml`) e critérios verificáveis (`graders/`). Cobrem as perguntas de exemplo acima e casos de borda: troca de revisão do glossário (SM 1.2), sigla RAP com dois sentidos, valor de RAP fora dos acervos, regra histórica, cálculo de PVI com dados completos, PVA, padrão de frequência, TDFFLT, GIE, SEPERACM do ERAC, vencimento de prazo, versão do Proret para o reajuste da RAP e percentual e prazo do PROPDI (o percentual está na lei, não no PROPDI), mínimo regional e saldo de PDI de uma transmissora, pergunta sobre o PROPEE, que está fora dos acervos, calendário de obrigações do mês, prazo do RAF, receita com pendências (TLP) e periodicidade de manutenção com tolerância. Os critérios checam o processo e a citação (documento, tipo, revisão vigente, trecho literal, separação entre texto e interpretação) e, nos casos de PV, os itens e valores conferidos na Seção 4.3 do Módulo 4 (rev02).
 
 Com o Claude Code, rode a partir da pasta da skill:
 

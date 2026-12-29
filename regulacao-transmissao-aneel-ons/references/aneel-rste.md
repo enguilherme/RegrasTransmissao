@@ -17,9 +17,9 @@ A estrutura das Regras foi aprovada pela **REN ANEEL nº 905/2020** e tem 6 mód
 
 Instrumento e data de vigência conferidos nos PDFs em **21/12/2026** (quadro de revisões de cada módulo).
 
-## Seções de cada módulo (conferidas nos PDFs em 21/12/2026)
+## Seções de cada módulo (conferidas nos PDFs em 29/12/2026)
 
-Guia de navegação, não substitui o texto: confirme sempre o item no PDF vigente antes de citar, porque as revisões mudam numeração e conteúdo.
+Itens, prazos e tabelas de cada seção: **`rste-itens.md`**. Este é um guia de navegação, não substitui o texto: confirme sempre o item no PDF vigente antes de citar, porque as revisões mudam numeração e conteúdo.
 
 - **Módulo 1 – Glossário**: Seção 1.0 Introdução; Seção 1.1 Glossário de termos técnicos das Regras de Transmissão (função de transmissão, pagamento base, desligamento programado, outros desligamentos, intervenção de urgência, período noturno, padrão de frequência, reforço, melhoria etc.).
 - **Módulo 2 – Classificação das Instalações**: Seção 2.0 Introdução; Seção 2.1 Classificação das instalações (Rede Básica, DIT, ICG, interligações internacionais e demais instalações de transmissão). O item 3.1 da Seção 2.0 da rev01 grafa as seções como "3.0" e "3.1"; o cabeçalho das páginas usa 2.0 e 2.1.
