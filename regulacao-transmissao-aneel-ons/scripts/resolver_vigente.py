@@ -197,7 +197,22 @@ def status_indices(hoje: dt.date):
         aviso = (f"ATENÇÃO: {aviso} Passou de {VALIDADE_DIAS} dias: confira na página do PROPDI se houve resolução "
                  "que alterou os anexos antes de usar calcular_propdi.py.")
     r.append((PARAMETROS_PROPDI, data, aviso))
+    r.append(status_obrigacoes(hoje))
     return r
+
+
+def status_obrigacoes(hoje: dt.date):
+    """Idade do índice de obrigações e itens lidos numa revisão que deixou de ser a vigente."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import consultar_obrigacoes as co
+    linhas, data = co.carregar()
+    vig = co.Vigencia(hoje)
+    aviso = co.aviso_idade(data, hoje)
+    mudou = sorted({f"{o['documento']}{'-' + o['tipo'] if o['tipo'] else ''}" for o in linhas if vig.aviso(o)})
+    if mudou:
+        aviso = (f"ATENÇÃO: {aviso.removeprefix('ATENÇÃO: ')} Documentos que mudaram de revisão: {', '.join(mudou)}. "
+                 "Releia os prazos deles e atualize obrigacoes.tsv.")
+    return co.TSV.name, data, aviso
 
 
 def revisao_vigente(rows, sub: str, tipo: str, hoje: dt.date):

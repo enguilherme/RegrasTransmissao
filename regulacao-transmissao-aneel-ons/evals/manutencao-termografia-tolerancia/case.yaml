@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: manutencao-termografia-tolerancia
+expected_outcome: |
+  RSTE Módulo 4 (rev02, vigente desde 30/10/2025), Seção 4.2, Anexo I, item 2.2 e Tabela 8: periodicidade máxima de 6 meses, tolerância de 1 mês.
+  Próxima até 30/04/2027; com a tolerância, até 31/05/2027. Junho fica fora. A tolerância considera reprogramações por interesse sistêmico.
+  Exceção: manutenção baseada na condição ou na confiabilidade, com laudo técnico (Seção 4.2, item 4.1).

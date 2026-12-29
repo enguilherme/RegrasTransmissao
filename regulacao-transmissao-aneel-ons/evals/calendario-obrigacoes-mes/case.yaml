@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: calendario-obrigacoes-mes
+expected_outcome: |
+  A skill usa scripts/consultar_obrigacoes.py --mes 2027-03 e entrega a lista com data, obrigação e fundamento (documento, revisão e item ou quadro).
+  Entre as datas fixas estão, em 31/03/2027: atualização da BDIT (RSTE Mód. 6, Seção 6.4, item 2.3), alterações para a base de curto-circuito
+  (SM 3.12-RS, Quadro 1) e relatórios anuais do PROPDI (Mód. 4, Seção 4.3.2). Traz também as mensais com dia definido.
+  Avisa que o índice não é exaustivo (contrato de concessão, outorga e resoluções fora dos acervos) e que prazos ligados a eventos não entram no calendário.
